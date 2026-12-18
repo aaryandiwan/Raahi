@@ -440,7 +440,13 @@ def main() -> None:
     apply_discovery()
     with st.container(key="planner_navigation"):
         st.button("Back to Raahi home", on_click=return_home)
-    hero = st.empty()
+    mode_for_hero = st.session_state.get("travel_mode", "flight")
+    arrival_for_hero = st.session_state.get("destination")
+    if st.session_state.get("search_type") == "AI-assisted":
+        mode_for_hero = "flight"
+        arrival_for_hero = st.session_state.get("mood_destination")
+    hero_locations = location_choices(mode_for_hero)
+    st.html(planner_header(hero_locations.get(arrival_for_hero), st.session_state.get("discovery_region")))
     st.segmented_control("Search type", ["Standard search", "AI-assisted"],
                          default=None if "search_type" in st.session_state else "Standard search",
                          required=True, key="search_type", on_change=clear_results)
@@ -455,7 +461,6 @@ def main() -> None:
             with st.form("assistant"):
                 inventory = st.radio("Inventory", ["Live", "Sample"], horizontal=True, key="inventory")
                 submitted = st.form_submit_button("Ask Raahi", type="primary")
-        hero.html(planner_header(location_choices("flight")[arrival] if arrival else None))
         planner_quote()
         if submitted and mood and not arrival:
             st.warning("Choose an arrival city before searching.")
@@ -507,7 +512,6 @@ def main() -> None:
                 action = st
                 cabin = "Economy"
             submitted = action.button("Find my journey", type="primary")
-    hero.html(planner_header(locations.get(destination), region))
     planner_quote()
     if submitted:
         if origin and destination and departure:

@@ -256,30 +256,30 @@
     border: 1px solid #e8e3d7;
     border-radius: 12px;
 }
-.stMain:has(.planner-hero) [data-testid="stButtonGroup"] button {
+[data-testid="stMain"] [data-testid="stButtonGroup"] button {
     min-height: 2.5rem;
     padding-inline: clamp(.6rem, 2vw, 1rem);
     color: #264251;
 }
-.stMain:has(.planner-hero) [data-testid="stButtonGroup"] button:is([aria-pressed="true"], [data-testid$="Active"]) {
+[data-testid="stMain"] [data-testid="stButtonGroup"] button:is([aria-pressed="true"], [data-testid$="Active"]) {
     background: #dbece6;
     border-color: #417d75;
     color: #153f3c;
     font-weight: 650;
 }
-.stMain:has(.planner-hero) :is([data-baseweb="select"] > div, [data-baseweb="input"], [data-baseweb="textarea"]) {
+[data-testid="stMain"] :is([data-baseweb="select"] > div, [data-baseweb="input"], [data-baseweb="textarea"]) {
     background-color: #f5f5ee;
     border-color: #e3e2d8;
 }
-.stMain:has(.planner-hero) button[kind="primary"] {
+[data-testid="stMain"] button[kind="primary"] {
     background: #17465b;
     border-color: #17465b;
     color: #fff;
     min-height: 2.65rem;
     font-weight: 650;
 }
-.stMain:has(.planner-hero) button[kind="primary"]:hover { background: #235e6f; border-color: #235e6f; }
-.stMain:has(.planner-hero) button:focus-visible { outline: 2px solid #2c7d75; outline-offset: 2px; }
+[data-testid="stMain"] button[kind="primary"]:hover { background: #235e6f; border-color: #235e6f; }
+[data-testid="stMain"] button:focus-visible { outline: 2px solid #2c7d75; outline-offset: 2px; }
 .planner-quote {
     margin: 0;
     color: #53695f;
