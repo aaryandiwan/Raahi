@@ -34,6 +34,7 @@ class Place:
     latitude: float
     longitude: float
     population: int
+    timezone: str = "UTC"
 
     @property
     def label(self) -> str:
@@ -52,11 +53,11 @@ def _key(value: str) -> str:
 def _places() -> dict[str, list[Place]]:
     names = defaultdict(list)
     with gzip.open(DATA / "cities.csv.gz", mode="rt", encoding="utf-8", newline="") as source:
-        for name, ascii_name, region, country, country_code, continent, lat, lon, population in csv.reader(source):
+        for name, ascii_name, region, country, country_code, continent, lat, lon, population, tz in csv.reader(source):
             # Keep the existing spelling used by Raahi's illustrative catalogs.
             if country_code == "IN" and _key(name) == "bangalore":
                 name = "Bengaluru"
-            place = Place(name, region, country, country_code, continent, float(lat), float(lon), int(population))
+            place = Place(name, region, country, country_code, continent, float(lat), float(lon), int(population), tz or "UTC")
             for name_key in {_key(name), _key(ascii_name)}:
                 names[name_key].append(place)
     return names
@@ -70,6 +71,49 @@ def _codes() -> dict:
 
 def airport_city_labels() -> dict[str, str]:
     return _codes()["airports"]
+
+
+POPULAR = ("Patna", "Delhi", "Bengaluru", "Mumbai", "Kolkata", "Hyderabad", "Chennai", "London", "Dubai", "Singapore")
+RAIL_CODES = {
+    "Delhi": "NDLS / NZM", "Patna": "PNBE", "Bengaluru": "SBC / YPR",
+    "Mumbai": "CSMT / MMCT", "Kolkata": "HWH / SDAH", "Chennai": "MAS",
+    "Hyderabad": "HYB / SC", "Pune": "PUNE", "Jaipur": "JP",
+}
+
+
+@cache
+def location_choices(mode: str) -> dict[str, str]:
+    """Build searchable display labels and their canonical trip input."""
+    unique = {place for matches in _places().values() for place in matches}
+    codes = defaultdict(list)
+    if mode == "flight":
+        for code, city in airport_city_labels().items():
+            codes[city].append(code)
+    positions = {name: index for index, name in enumerate(POPULAR)}
+    choices = {}
+    for place in sorted(unique, key=lambda p: (positions.get(p.name, len(POPULAR)), p.label.casefold())):
+        label = place.label
+        aliases = sorted(codes[label]) if mode == "flight" else []
+        if mode == "train" and place.country_code == "IN":
+            aliases = RAIL_CODES.get(place.name, "").split(" / ") if place.name in RAIL_CODES else []
+        primary = {"London": "LHR", "Paris": "CDG", "New York City": "JFK"}.get(place.name)
+        if primary in aliases:
+            aliases.remove(primary)
+            aliases.insert(0, primary)
+        if aliases:
+            label = f"{aliases[0]} · {label}"
+            aliases = aliases[1:]
+        if place.name == "Bengaluru" and place.country_code == "IN":
+            aliases.append("Bangalore")
+        if aliases:
+            label += " · " + " / ".join(aliases)
+        choices[label] = place.label
+    alpha3 = {alpha2: alpha3 for alpha3, alpha2 in _codes()["countries"].items()}
+    for country, code in sorted({(place.country, place.country_code) for place in unique}):
+        alias = {"GB": "UK", "AE": "UAE"}.get(code, "")
+        qualifiers = " / ".join(part for part in (code, alpha3.get(code), alias) if part)
+        choices[f"{country} · Country · {qualifiers}"] = country
+    return choices
 
 
 def _short_code(value: str) -> str:

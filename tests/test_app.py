@@ -3,6 +3,7 @@ import re
 
 from streamlit.testing.v1 import AppTest
 
+from raahi.locations import find_places, location_choices
 from raahi.models import today_ist
 from raahi.travel_tools import search_flights
 
@@ -11,11 +12,19 @@ def widget(app, label):
     return next(button for button in app.button if button.label == label)
 
 
-def find_tickets(app, origin, destination, departure, mode="flight"):
-    app.button_group(key="travel_mode").set_value(mode)
-    app.text_input(key="origin").set_value(origin)
-    app.text_input(key="destination").set_value(destination)
+def find_tickets(app, origin, destination, departure, mode="flight", return_date=None, cabin="Economy"):
+    if app.button_group(key="travel_mode").value != mode:
+        app.button_group(key="travel_mode").set_value(mode).run()
+    choices = location_choices(mode)
+    for field, value in [("origin", origin), ("destination", destination)]:
+        resolved = find_places(value)
+        canonical = resolved[0].label if len(resolved) == 1 else value
+        label = next(label for label, target in choices.items() if target == canonical)
+        app.selectbox(key=field).select(label)
     app.date_input(key="departure").set_value(departure)
+    app.date_input(key="return_date").set_value(return_date)
+    if mode == "flight":
+        app.selectbox(key="cabin").select(cabin)
     return widget(app, "Find tickets").click().run()
 
 
@@ -29,8 +38,11 @@ def test_blank_search_and_static_suggestions():
     assert not app.exception
     assert len(app.sidebar) == 0
     assert not app.text_area
-    assert app.text_input(key="origin").value == ""
-    assert app.text_input(key="destination").value == ""
+    assert app.selectbox(key="origin").value is None
+    assert app.selectbox(key="origin").proto.placeholder.strip() == ""
+    assert any("DEL" in label and "Delhi, India" in label for label in app.selectbox(key="origin").options)
+    assert app.selectbox(key="destination").value is None
+    assert app.selectbox(key="destination").proto.placeholder.strip() == ""
     assert app.date_input(key="departure").value is None
     suggestions = next(item.proto.body for item in app.get("html") if "route-ideas" in item.proto.body
                        and "Patna" in item.proto.body)
@@ -52,7 +64,7 @@ def test_search_shows_every_dated_sample_flight_in_departure_order():
     html = journey_list(app)
     expected = search_flights.invoke({"source": "Patna", "destination": "London", "travel_date": departure.isoformat()})
     assert html.count('class="journey-card"') == len(expected["options"])
-    shown_times = re.findall(r'<div class="journey-time">\s*<strong>(\d{2}:\d{2})</strong>', html)
+    shown_times = re.findall(r'<div class="journey-time journey-departure">\s*<strong>(\d{2}:\d{2})</strong>', html)
     assert shown_times == sorted(row["departure"] for row in expected["options"])
     assert not app.get("link_button")
 
@@ -65,7 +77,7 @@ def test_country_resolution_preserves_date_and_booking_requires_approval():
     widget(app, "Use selected city").click().run()
     assert not app.exception
     assert any(item.value == "Patna → Rome" for item in app.subheader)
-    assert len(app.date_input) == 1
+    assert len(app.date_input) == 2
     assert 'class="journey-card"' in journey_list(app)
     widget(app, "Confirm simulation").click().run()
     assert any("check the approval box" in item.value for item in app.warning)
@@ -98,3 +110,32 @@ def test_switch_transport_and_filter_sample_tickets():
     assert not app.exception
     assert any("RAAHI-" in item.value for item in app.success)
     assert not app.expander
+
+def test_round_trip_cabin_sorts_and_approves_both_directions():
+    app = AppTest.from_file("app.py", default_timeout=20).run()
+    departure = today_ist() + timedelta(days=7)
+    inbound = departure + timedelta(days=3)
+    find_tickets(app, "DEL", "BLR", departure, return_date=inbound, cabin="Business")
+    assert not app.exception
+    assert [tab.label for tab in app.tabs] == ["Outbound", "Return"]
+    html = [element.proto.body for element in app.get("html") if 'class="journey-list"' in element.proto.body]
+    assert len(html) == 2 and all("Business" in block for block in html)
+    result = app.session_state.result
+    first = next(row for row in result["ranked"] if row["available_seats"] > 0)
+    second = next(row for row in result["return_options"] if row["available_seats"] > 0)
+    app.selectbox(key="selected").select(first["option_id"])
+    app.checkbox(key="approved").check()
+    widget(app, "Confirm simulation").click().run()
+    assert any("Select a return departure" in item.value for item in app.warning)
+    app.selectbox(key="selected_return").select(second["option_id"])
+    widget(app, "Confirm simulation").click().run()
+    assert not app.exception
+    assert any(f"Total · ₹{first['price'] + second['price']:,}" in item.value for item in app.success)
+
+
+def test_train_dropdown_offers_station_abbreviations():
+    app = AppTest.from_file("app.py", default_timeout=20).run()
+    app.button_group(key="travel_mode").set_value("train").run()
+    assert any("PNBE" in label for label in app.selectbox(key="origin").options)
+    assert any("NDLS" in label for label in app.selectbox(key="destination").options)
+    assert not any(widget.key == "cabin" for widget in app.selectbox)

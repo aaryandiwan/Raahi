@@ -2,7 +2,7 @@
 
 ## 30-second pitch
 
-Raahi is a multi-agent travel planning proof of concept. I choose flight, train, or bus and enter a route and date. LangGraph validates the request and calls the corresponding agent. The app compares sample fares and durations and requires explicit approval to issue a simulated booking reference. Agent execution events are available in the backend state.
+Raahi is a multi-agent travel planning proof of concept. I choose flight, train, or bus, select cities and dates, and can request a return. LangGraph validates the request and calls the corresponding agent. The app compares sample fares and durations and requires explicit approval to issue a simulated booking reference. Agent execution events are available in the backend state.
 
 ## Two-minute technical walkthrough
 
@@ -10,7 +10,7 @@ The public form constructs a Pydantic intent directly. When the graph is used wi
 
 The comparison stage sorts affordable options using cost and duration. If I ask for the cheapest or fastest, ranking is entirely deterministic. Flight-only searches default to the cheapest available sample flight. For a balanced Gemini search, the model chooses an ID from an existing shortlist. Python rejects unknown IDs and builds the comparison text from the same data shown in the table. The offline demo uses its own parser and deterministic ranking.
 
-Booking illustrates human-in-the-loop. LangGraph pauses while I review the comparison, select a row, and enable the approval checkbox. Streamlit resumes the same thread with that decision. The booking node validates it and issues a reference for the simulation. In-memory checkpoints and synthetic fixtures keep this a small, reproducible demo.
+Booking illustrates human-in-the-loop. LangGraph pauses while I review the comparison, select a departure for each requested leg, and enable the approval checkbox. Streamlit resumes the same thread with that decision. The booking node validates it and issues a reference for the simulation. In-memory checkpoints and synthetic fixtures keep this a small, reproducible demo.
 
 ## File-by-file walkthrough
 
@@ -52,11 +52,11 @@ Booking illustrates human-in-the-loop. LangGraph pauses while I review the compa
 16. **What happens when Gemini fails?** Extraction errors stop with feedback. If balanced selection fails, the graph uses its calculated choice.
 17. **How do you verify the project?** Pytest checks actual graph paths and tool output. mocks control model responses. AppTest drives search, selection, approval, and reset.
 18. **What would you change before scaling?** Add durable checkpoint storage, measure parsing quality and latency, introduce stronger request limits, and grow the catalog or connect an authorized data source.
-19. **What can the current app do?** It compares synthetic one-way schedule samples for curated domestic and international routes, simulates dated flight availability worldwide, and issues simulated references.
+19. **What can the current app do?** It compares synthetic one-way and round-trip schedule samples for curated domestic and international routes, simulates dated flight availability worldwide, and issues simulated references.
 
 ## Demo script
 
-1. Open the app, choose **Flights**, and search Patna to Delhi with a departure date.
+1. Open the app, choose **Flights**, and type PAT and DEL into the dropdowns. Show their city matches. Choose departure and return dates, and compare cabin fares.
 2. Repeat with **Trains** and **Buses**. Change the sort order and show only departures with seats.
 3. Click **Confirm simulation** before selecting and approving to show the guard. Then select the recommended option, check approval, and show the reference.
 4. Change the destination to Italy. Choose Rome in the city follow-up and show that the chosen departure date was preserved.

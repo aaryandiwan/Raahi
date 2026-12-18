@@ -9,6 +9,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
+from raahi.journey_times import fits_return
 from raahi.locations import area_places, find_places, suggested_transport
 from raahi.models import Intent, MODES, RecommendationChoice, TravelOption, Trip, validate_date, validate_trip
 from raahi.providers import Choose, Extract, ProviderError
@@ -30,6 +31,7 @@ class State(TypedDict, total=False):
     needs_date: bool
     trip: dict
     options: Annotated[list[dict], add]
+    return_options: Annotated[list[dict], add]
     trace: Annotated[list[Event], add]
     error: str
     ranked: list[dict]
@@ -113,8 +115,14 @@ def search_worker(state: State, mode: str) -> dict:
             "budget": trip.budget, "travel_date": trip.travel_date.isoformat() if trip.travel_date else None}
     if trip.travel_date is None:
         args.update(source=trip.source, destination=trip.destination)
+    if mode == "flight":
+        args["cabin"] = trip.cabin
     try:
         result = tool.invoke(args)
+        inbound = tool.invoke({
+            **args, "source": trip.destination_label, "destination": trip.source_label,
+            "travel_date": trip.return_date.isoformat(),
+        })["options"] if trip.return_date else []
     except (OSError, ValueError):
         return {"trace": [event(label, "Failed", f"{tool.name} could not load its sample data.")]}
     count = len(result["options"])
@@ -122,7 +130,9 @@ def search_worker(state: State, mode: str) -> dict:
     detail = f"{tool.name} returned {count} sample services{filter_note} from {result['matching']} route matches."
     if trip.travel_date:
         detail += f" Checked simulated seats for {trip.travel_date.isoformat()}."
-    return {"options": result["options"], "trace": [event(label, "Completed", detail)]}
+    if trip.return_date:
+        detail += f" Returned {len(inbound)} sample services for the return on {trip.return_date}."
+    return {"options": result["options"], "return_options": inbound, "trace": [event(label, "Completed", detail)]}
 
 
 def compare(state: State, choose: Choose | None) -> dict:
@@ -192,11 +202,26 @@ def compare(state: State, choose: Choose | None) -> dict:
     }
 
 
+def route_to_booking(state: State) -> str:
+    if not state.get("recommendation"):
+        return END
+    trip = state["trip"]
+    if not trip.get("return_date"):
+        return "booking"
+    if any(fits_return(outbound, inbound, trip)
+           for outbound in state["ranked"] if outbound.get("available_seats") != 0
+           for inbound in state["return_options"] if inbound.get("available_seats") != 0):
+        return "booking"
+    return END
+
+
 def book(state: State, config: RunnableConfig) -> dict:
     options = {row["option_id"]: row for row in state["ranked"] if row.get("available_seats") != 0}
+    return_options = {row["option_id"]: row for row in state.get("return_options", []) if row.get("available_seats") != 0}
     decision = interrupt({
         "message": "Select an option and explicitly authorize the simulated booking.",
         "option_ids": list(options),
+        "return_option_ids": list(return_options),
     })
     if not isinstance(decision, dict) or decision.get("approved") is not True:
         return {"trace": [event("Booking", "Declined", "Approval was not provided.")]}
@@ -209,11 +234,23 @@ def book(state: State, config: RunnableConfig) -> dict:
     except ValueError as exc:
         error = str(exc)
         return {"error": error, "trace": [event("Booking", "Rejected", error)]}
+    option = options[option_id]
+    inbound = None
+    if state["trip"].get("return_date"):
+        return_id = decision.get("return_option_id")
+        if isinstance(return_id, str):
+            inbound = return_options.get(return_id)
+        if not inbound or not fits_return(option, inbound, state["trip"]):
+            error = "Select a return departure after your outbound arrival."
+            return {"error": error, "trace": [event("Booking", "Rejected", error)]}
     thread_id = config["configurable"]["thread_id"]
-    reference = uuid5(NAMESPACE_URL, f"raahi:{thread_id}:{option_id}").hex[:10].upper()
+    reference = uuid5(NAMESPACE_URL, f"raahi:{thread_id}:{option_id}:{inbound['option_id'] if inbound else ''}").hex[:10].upper()
     return {
-        "booking": {"reference": f"RAAHI-{reference}", "option": options[option_id],
-                    "travel_date": travel_date.isoformat()},
+        "booking": {
+            "reference": f"RAAHI-{reference}", "option": option, "travel_date": travel_date.isoformat(),
+            "return_option": inbound, "return_date": state["trip"].get("return_date"),
+            "total_price": option["price"] + (inbound["price"] if inbound else 0),
+        },
         "trace": [event("Booking", "Confirmed", "Created one simulated reference after approval.")],
     }
 
@@ -227,9 +264,7 @@ def build_graph(extract: Extract, choose: Choose | None = None):
         graph.add_edge(mode, "comparison")
     graph.add_conditional_edges("supervisor", route_searches, [*MODES, END])
     graph.add_node("comparison", lambda state: compare(state, choose))
-    graph.add_conditional_edges(
-        "comparison", lambda state: "booking" if state.get("recommendation") else END, [END, "booking"]
-    )
+    graph.add_conditional_edges("comparison", route_to_booking, [END, "booking"])
     graph.add_node("booking", book)
     graph.add_edge("booking", END)
     return graph.compile(checkpointer=InMemorySaver())

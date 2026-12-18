@@ -26,6 +26,15 @@
     padding: .9rem 1.1rem;
 }
 [data-testid="stForm"] [role="group"] { gap: .3rem; }
+.st-key-search_panel {
+    background: #fff;
+    border-radius: 16px;
+}
+.st-key-search_panel [data-testid="stForm"] {
+    background: transparent;
+    border: 0;
+    padding: 0;
+}
 .route-ideas { margin: .1rem 0 .45rem; padding: .18rem .24rem; color: #40566c; }
 .route-ideas p { margin: 0 0 .5rem; font-size: .86rem; font-weight: 650; }
 .route-ideas div { display: flex; flex-wrap: wrap; gap: .3rem .95rem; }
@@ -33,7 +42,7 @@
 .journey-list { display: grid; gap: .55rem; }
 .journey-card {
     display: grid;
-    grid-template-columns: minmax(5rem, .77fr) minmax(7rem, 1.5fr) minmax(5rem, .8fr) minmax(6rem, .88fr);
+    grid-template-columns: minmax(7rem, 1.22fr) minmax(5rem, .85fr) minmax(4.2rem, .75fr) minmax(5rem, .85fr) minmax(6rem, .88fr);
     gap: .65rem;
     align-items: center;
     border: 1px solid #d9e2ec;
@@ -51,17 +60,25 @@
     line-height: 1.25;
 }
 .journey-card .journey-fare { text-align: right; }
+.journey-time small { font-size: .69rem; color: #40566c; vertical-align: super; }
 .journey-card .available { color: #185c49; }
 .journey-card .sold-out { color: #9b3b26; }
-@media (max-width: 600px) {
-    [data-testid="stForm"]:has(input[aria-label="From"]) [data-testid="stHorizontalBlock"] {
-        flex-wrap: wrap;
-        gap: .6rem;
+@media (max-width: 670px) {
+    .st-key-search_panel [data-testid="stHorizontalBlock"]:has([data-testid="stDateInput"]) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: .55rem;
     }
-    [data-testid="stForm"]:has(input[aria-label="From"]) [data-testid="stColumn"] {
-        flex: 1 1 100% !important;
+    .st-key-search_panel [data-testid="stHorizontalBlock"]:has([data-testid="stDateInput"]) > [data-testid="stColumn"] {
         min-width: 0 !important;
+        width: 100% !important;
     }
-    .journey-card { grid-template-columns: 1fr 1.3fr; padding: .75rem; }
+    .st-key-search_panel [data-testid="stHorizontalBlock"]:has([data-testid="stDateInput"]) > [data-testid="stColumn"]:nth-child(-n+2) {
+        grid-column: 1 / -1;
+    }
+    .journey-card { grid-template-columns: 1fr 1fr; padding: .75rem; }
+    .journey-card .journey-service { grid-column: span 2; }
+    .journey-card .journey-time:nth-of-type(4) { grid-column: 2; grid-row: 2; }
+    .journey-card .journey-duration { grid-row: 3; }
     .journey-card .journey-fare { text-align: left; }
 }

@@ -9,7 +9,7 @@ from langchain_core.tools import tool
 
 from raahi.flight_network import india_route_carriers
 from raahi.locations import find_places
-from raahi.models import TravelOption, canonical_city
+from raahi.models import Cabin, TravelOption, canonical_city
 from raahi.sample_flights import generated_flights, seats_for
 from raahi.sample_ground import generated_ground
 
@@ -35,9 +35,24 @@ def _find(mode: str, source: str, destination: str, budget: int | None) -> dict:
     }
 
 
+def _apply_cabin(options: list[TravelOption], cabin: Cabin) -> list[TravelOption]:
+    if cabin == "Economy":
+        return options
+    multiplier = 1.55 if cabin == "Premium economy" else 2.8
+    seat_fraction = 2 if cabin == "Premium economy" else 3
+    return [
+        row.model_copy(update={
+            "category": cabin, "price": round(row.price * multiplier / 50) * 50,
+            "available_seats": None if row.available_seats is None else (row.available_seats + seat_fraction - 1) // seat_fraction,
+        })
+        for row in options
+    ]
+
+
 @tool
 def search_flights(
     source: str, destination: str, budget: int | None = None, travel_date: date | None = None,
+    cabin: Cabin = "Economy",
 ) -> dict:
     """Find simulated flight services, fares and seat counts for a route and date."""
     origins, destinations = find_places(source), find_places(destination)
@@ -79,6 +94,7 @@ def search_flights(
                     "option_id": f"INT-{index + 1:02}", "operator": names[index % len(names)],
                     "itinerary": "Sample nonstop",
                 }))
+    options = _apply_cabin(options, cabin)
     return {
         "matching": len(options),
         "options": [row.model_dump(mode="json") for row in options if budget is None or row.price <= budget],

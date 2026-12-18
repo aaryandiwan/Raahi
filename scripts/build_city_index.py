@@ -34,7 +34,7 @@ def generate(source: Path, output: Path) -> int:
                     country, continent = countries[code]
                     writer.writerow([
                         data[1], data[2], regions.get(f"{code}.{region}", ""), country, code, continent,
-                        data[4], data[5], population,
+                        data[4], data[5], population, data[17],
                     ])
                     count += 1
     return count

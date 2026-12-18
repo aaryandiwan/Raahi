@@ -3,9 +3,9 @@
 
 *Many agents. One journey.*
 
-Raahi is a one-way travel search demo. Choose Flights, Trains, or Buses, then enter the cities and departure date to see the sample services for that mode.
+Raahi is a one-way and round-trip travel search demo. Choose Flights, Trains, or Buses, then select locations and travel dates to compare simulated services.
 
-Raahi uses **simulated schedules, fares, and seat counts**. The selected agent finds sample services for the requested date. The results show fares, departure times, connections, journey times, and simulated seat availability. The results and simulated booking flow stay inside the app.
+Raahi uses **simulated schedules, fares, and seat counts**. The selected agent finds sample services for the requested date. The results show local departure and arrival times, including day changes, fares, classes, journey times, connections, and simulated seat availability. The results and simulated booking flow stay inside the app.
 
 ### How it works
 
@@ -45,7 +45,7 @@ python -m venv .venv
 
 The ticket form runs locally without credentials. It passes structured fields directly into the graph. The separate Gemini adapter remains available for graph-level natural-language exercises and comparisons. The public search form uses structured input and runs without an LLM.
 
-Choose **Flights**, **Trains**, or **Buses**. Fill in **From**, **To**, and **Departure date**, then select **Find tickets**. Sort the results by departure, fare, or journey time, and optionally show only services with simulated seats. Use city names or airport codes such as `DEL`, `BLR`, `PAT`, or `LHR`. State and country qualifiers can also use codes, as in `Mumbai, MH, IND` or `Austin, TX, USA`. The compact route examples are there for inspiration. A country or an ambiguous name in either city field prompts for a city while preserving your date.
+Choose **Flights**, **Trains**, or **Buses**. Open the blank **From** and **To** dropdowns or type to filter them by location. Flight searches accept airport codes such as `DEL` and `BLR`. Train searches display common station codes such as `NDLS` and `PNBE`, and bus searches use city names. A country choice prompts you to choose a city. Select a departure date and an optional return date. Flights also let you choose Economy, Premium economy, or Business. Results stay in the app and can be sorted by departure, fare, or journey time. Flight searches can also show only nonstop options.
 
 - Patna → Bengaluru
 - Patna → London
@@ -55,7 +55,7 @@ The offline [GeoNames](https://www.geonames.org/export/) index covers 36,343 pla
 
 ### Demo screenshot
 
-![Raahi showing the compact Flights, Trains, and Buses selector with Patna to Delhi bus results](docs/demo.png)
+![Raahi showing airport dropdown selections, flight cabin, optional return date, and the outbound round-trip results](docs/demo.png)
 
 ### Test
 
@@ -75,6 +75,7 @@ raahi/models.py           Structured input, validated trip, travel option
 raahi/providers.py        Gemini adapter and offline parser
 raahi/locations.py        Offline city lookup and mode suggestions
 raahi/sample_flights.py   Synthetic air schedules and seat counts by date
+raahi/journey_times.py    Timezone conversion and return chronology
 raahi/flight_network.py   Published route snapshot and carrier examples
 raahi/sample_ground.py    Dated train and bus samples on regional corridors
 raahi/travel_tools.py     Flight, train, and bus tools
@@ -90,4 +91,4 @@ docs/                     Architecture, development journal, interview guide
 
 ### Limitations and next steps
 
-City matching is limited to the bundled index. Transport suggestions use geography and distance and do not verify service. Airline names on curated routes provide realistic examples. Departure times, fares, and seat counts are simulated and do not represent live airline inventory. An airport code resolves to its served city. Train and bus coverage is limited to the regional sample rules and named corridors. The route snapshot contains airport pairs and distances. It cannot establish which flight runs on a selected date or which seats are available. Live inventory would require an authorized travel data provider. One-way searches and simulated bookings are scoped to the active session.
+City matching is limited to the bundled index. Transport suggestions use geography and distance and do not verify service. Airline names on curated routes provide realistic examples. Departure times, fares, and seat counts are simulated and do not represent live airline inventory. An airport code resolves to its served city. Train and bus coverage is limited to the regional sample rules and named corridors. The route snapshot contains airport pairs and distances. It cannot establish which flight runs on a selected date or which seats are available. Live inventory would require an authorized travel data provider. Searches and simulated bookings are scoped to the active session.

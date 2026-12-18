@@ -5,6 +5,7 @@ import pytest
 from langgraph.types import Command
 
 from raahi.flight_network import find_air_path
+from raahi.journey_times import journey_times
 from raahi.locations import area_places, find_places
 from raahi.models import Intent, RecommendationChoice, today_ist
 from raahi.providers import ProviderError, demo_extract, gemini_functions
@@ -372,3 +373,39 @@ def test_bus_dated_domestic_and_cross_border():
         assert all(row["service_date"] == DATE and row["mode"] == "bus" for row in result["options"])
     impossible = search_buses.invoke({"source": "PAT", "destination": "LHR", "travel_date": DATE})
     assert not impossible["options"]
+
+def test_arrival_uses_local_timezones_and_next_day():
+    trip = {"source_label": find_places("DEL")[0].label, "destination_label": find_places("LHR")[0].label}
+    departure, arrival = journey_times(
+        {"service_date": "2026-12-23", "departure": "23:00", "duration_minutes": 570}, trip
+    )
+    assert departure.isoformat() == "2026-12-23T23:00:00+05:30"
+    assert arrival.isoformat() == "2026-12-24T03:00:00+00:00"
+
+
+def test_round_trip_search_reverses_cities_and_rejects_invalid_date():
+    outbound = (today_ist() + timedelta(days=7)).isoformat()
+    inbound = (today_ist() + timedelta(days=9)).isoformat()
+    graph = build_graph(demo_extract)
+    config = {"configurable": {"thread_id": "round-trip"}}
+    base = {"source": "DEL", "destination": "BLR", "travel_date": outbound, "modes": ["flight"]}
+    invalid = graph.invoke({"request": "Delhi to Bangalore", "intent": {
+        **base, "return_date": today_ist().isoformat(),
+    }}, config)
+    assert "return date on or after" in invalid["error"]
+    result = graph.invoke({"request": "Delhi to Bangalore", "intent": {
+        **base, "return_date": inbound, "cabin": "Premium economy",
+    }}, {"configurable": {"thread_id": "another-trip"}})
+    assert {row["service_date"] for row in result["ranked"]} == {outbound}
+    assert {row["source"] for row in result["return_options"]} == {"Bengaluru"}
+    assert {row["service_date"] for row in result["return_options"]} == {inbound}
+    assert all(row["category"] == "Premium economy" for row in result["return_options"])
+    assert result["__interrupt__"]
+
+
+def test_flight_cabin_prices_differ():
+    args = {"source": "DEL", "destination": "BLR", "travel_date": DATE}
+    economy = search_flights.invoke(args)["options"]
+    business = search_flights.invoke({**args, "cabin": "Business"})["options"]
+    assert len(economy) == len(business)
+    assert all(premium["price"] > base["price"] for base, premium in zip(economy, business))

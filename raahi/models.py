@@ -8,6 +8,8 @@ from pydantic import BaseModel, Field
 from raahi.locations import Place
 
 Mode = Literal["flight", "train", "bus"]
+Cabin = Literal["Economy", "Premium economy", "Business"]
+CABINS = ("Economy", "Premium economy", "Business")
 Priority = Literal["balanced", "cheapest", "fastest"]
 MODES = ("flight", "train", "bus")
 ALIASES = {
@@ -34,6 +36,8 @@ class Intent(BaseModel):
     source: str | None = None
     destination: str | None = None
     travel_date: str | None = Field(default=None, description="ISO date YYYY-MM-DD")
+    return_date: str | None = Field(default=None, description="Optional return date in YYYY-MM-DD")
+    cabin: Cabin = "Economy"
     budget: int | None = Field(default=None, description="Whole INR")
     modes: list[Mode] = Field(default_factory=list)
     priority: Priority = "balanced"
@@ -48,6 +52,8 @@ class Trip(BaseModel):
     source_country: str
     destination_country: str
     travel_date: date | None
+    return_date: date | None = None
+    cabin: Cabin = "Economy"
     budget: int | None = Field(gt=0, le=10_000_000)
     modes: list[Mode]
     priority: Priority
@@ -79,13 +85,16 @@ def validate_trip(intent: Intent, source: Place, destination: Place, modes: list
     if source == destination:
         raise ValueError("Departure and destination must be different.")
     travel_date = validate_date(intent.travel_date) if intent.travel_date is not None else None
+    return_date = validate_date(intent.return_date) if intent.return_date is not None else None
+    if return_date and (travel_date is None or return_date < travel_date):
+        raise ValueError("Choose a return date on or after your departure date.")
     if intent.budget is not None and not 0 < intent.budget <= 10_000_000:
         raise ValueError("Enter a budget between ₹1 and ₹1,00,00,000.")
     return Trip(
         source=source.name, destination=destination.name, source_label=source.label,
         destination_label=destination.label, source_country=source.country_code,
         destination_country=destination.country_code, travel_date=travel_date,
-        budget=intent.budget, modes=modes, priority=intent.priority,
+        return_date=return_date, cabin=intent.cabin, budget=intent.budget, modes=modes, priority=intent.priority,
     )
 
 
