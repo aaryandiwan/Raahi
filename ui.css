@@ -1,26 +1,24 @@
 [data-testid="stHeader"] { visibility: hidden; }
 .stMainBlockContainer {
     max-width: 1050px;
-    padding: clamp(1.3rem, 4vw, 3rem) clamp(1rem, 4vw, 3rem) 3rem;
+    padding: .65rem clamp(1rem, 4vw, 3rem) 3rem;
 }
 .brand {
-    background: radial-gradient(ellipse at 8% 100%, #234b63 0%, transparent 55%),
-                radial-gradient(ellipse at 90% -15%, #334876 0%, transparent 56%), #122840;
-    border-radius: 22px;
-    padding: clamp(1.5rem, 4vw, 2.8rem) 1rem clamp(1.5rem, 3vw, 2.5rem);
     text-align: center;
+    padding: .1rem .5rem .35rem;
+    border-bottom: 1px solid #d9e2ec;
 }
 .brand h1 {
-    color: #fff;
-    font-size: clamp(3rem, 8vw, 4.6rem);
-    line-height: 1;
-    margin: 0 0 .7rem;
+    color: #16344d;
+    font-size: clamp(1.8rem, 4vw, 2.2rem);
+    line-height: 1.07;
+    margin: 0 0 .2rem;
     padding: 0;
-    font-weight: 760;
-    letter-spacing: -.045em;
+    font-weight: 650;
+    letter-spacing: -.035em;
 }
-.brand p { color: #edf4ff; margin: 0; font-size: 1rem; font-weight: 600; }
-.brand .tagline { color: #c1d8ed; font-size: .88rem; margin-top: .42rem; font-weight: 400; }
+.brand p { color: #304a61; margin: 0; font-size: .88rem; line-height: 1.22; font-weight: 550; }
+.brand .tagline { color: #536a7f; font-size: .8rem; margin-top: .15rem; font-weight: 400; }
 [data-testid="stForm"] {
     background: #fff;
     border: 1px solid #d9e2ec;

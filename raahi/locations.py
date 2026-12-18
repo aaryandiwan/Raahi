@@ -2,6 +2,7 @@
 
 import csv
 import gzip
+import json
 import re
 import unicodedata
 from collections import defaultdict
@@ -61,59 +62,128 @@ def _places() -> dict[str, list[Place]]:
     return names
 
 
+@cache
+def _codes() -> dict:
+    with gzip.open(DATA / "place_codes.json.gz", mode="rt", encoding="utf-8") as source:
+        return json.load(source)
+
+
+def _short_code(value: str) -> str:
+    compact = re.sub(r"[ .-]", "", value.strip())
+    return compact.upper() if re.fullmatch(r"[A-Za-z]{2,3}", compact) else ""
+
+
+def _country_key(value: str) -> str:
+    key = _key(value)
+    code = _short_code(value)
+    return (QUALIFIER_ALIASES.get(key) or QUALIFIER_ALIASES.get(code.lower())
+            or _codes()["countries"].get(code, code).lower() or key)
+
+
+@cache
+def _region_codes() -> dict[tuple[str, str], set[str]]:
+    aliases = defaultdict(set)
+    for code, name in _codes()["regions"].items():
+        country, _, local = code.partition("-")
+        aliases[(country, _key(name))].update((_key(code), _key(local)))
+    return aliases
+
+
+def _region_keys(country_code: str, region: str) -> set[str]:
+    name = _key(region)
+    return {name} | _region_codes().get((country_code, name), set())
+
+
+def _matches_qualifier(place: Place, value: str) -> bool:
+    return (
+        _country_key(value) in {_key(place.country), _key(place.country_code)}
+        or _key(value) in _region_keys(place.country_code, place.region)
+    )
+
+
+def _city_matches(city: str) -> list[Place]:
+    names = _places()
+    city_key = _key(city)
+    code = _short_code(city)
+    if airport := _codes()["airports"].get(code):
+        if city.isupper() or city_key not in names:
+            name, *qualifiers = airport.split(", ")
+            return [place for place in names.get(_key(name), [])
+                    if all(_matches_qualifier(place, qualifier) for qualifier in qualifiers)]
+    alias = CITY_ALIASES.get(city_key)
+    if alias:
+        name, qualifier = alias.split(", ", 1)
+        return [place for place in names.get(_key(name), []) if _matches_qualifier(place, qualifier)]
+    return names.get(city_key, [])
+
+
 def find_places(value: str) -> list[Place]:
-    """Return plausible matches, with qualified choices when a name is ambiguous."""
-    if not value.strip():
-        return []
-    query = CITY_ALIASES.get(_key(value), value)
-    parts = [part.strip() for part in query.split(",") if part.strip()]
+    """Accept names, aliases, airport codes, and qualified city names."""
+    parts = [part.strip() for part in value.split(",") if part.strip()]
     if not parts:
         return []
-    names = _places()
-    candidates = names.get(_key(parts[0]), [])
-    qualifiers = [_key(part) for part in parts[1:]]
-    if not candidates and len(parts) == 1:
-        # Accept natural qualifiers such as "London UK" or "Austin Texas".
+    candidates = _city_matches(parts[0])
+    qualifiers = parts[1:]
+    if not candidates and not qualifiers:
         tokens = parts[0].split()
         for index in range(len(tokens) - 1, 0, -1):
-            head = _key(" ".join(tokens[:index]))
-            if head in names:
-                candidates = names[head]
-                qualifiers = [_key(" ".join(tokens[index:]))]
+            candidates = _city_matches(" ".join(tokens[:index]))
+            if candidates:
+                qualifier = " ".join(tokens[index:])
+                qualifiers = [qualifier]
+                # Accept both "Austin Texas" and compact "Austin TX USA".
+                if len(tokens[index:]) > 1 and all(_short_code(token) for token in tokens[index:]):
+                    qualifiers = tokens[index:]
                 break
     for qualifier in qualifiers:
-        qualifier = QUALIFIER_ALIASES.get(qualifier, qualifier)
-        candidates = [
-            place for place in candidates if qualifier in {
-                _key(place.region), _key(place.country), _key(place.country_code),
-            }
-        ]
+        candidates = [place for place in candidates if _matches_qualifier(place, qualifier)]
+
     distinct: dict[str, Place] = {}
     for place in sorted(candidates, key=lambda item: item.population, reverse=True):
         distinct.setdefault(place.label, place)
     matches = list(distinct.values())
     if not qualifiers and len(matches) > 1 and matches[0].population >= 250_000:
-        # A dominant match keeps common requests such as "London" short.
         if matches[0].population >= 10 * max(matches[1].population, 1):
             return matches[:1]
     return matches[:12]
 
 
 @cache
-def _countries() -> dict[str, list[Place]]:
-    groups = defaultdict(set)
+def _regions_and_countries() -> tuple[dict[str, list[Place]], dict[tuple[str, str], list[Place]]]:
+    countries = defaultdict(set)
+    regions = defaultdict(set)
     for places in _places().values():
         for place in places:
-            groups[_key(place.country)].add(place)
-            groups[_key(place.country_code)].add(place)
-    return {country: sorted(places, key=lambda place: (-place.population, place.name, place.label))
-            for country, places in groups.items()}
+            countries[_key(place.country)].add(place)
+            countries[_key(place.country_code)].add(place)
+            regions[(place.country_code, _key(place.region))].add(place)
+    order = lambda place: (-place.population, place.name, place.label)
+    return (
+        {area: sorted(places, key=order) for area, places in countries.items()},
+        {area: sorted(places, key=order) for area, places in regions.items()},
+    )
 
 
-def country_places(value: str) -> list[Place]:
-    """Offer a short list of populated places when a country is provided."""
-    key = _key(value)
-    return _countries().get(QUALIFIER_ALIASES.get(key, key), [])[:8]
+def area_places(value: str) -> list[Place]:
+    """Offer city choices when a state or country is entered on its own."""
+    countries, regions = _regions_and_countries()
+    if not value.strip():
+        return []
+    if country := countries.get(_country_key(value)):
+        return country[:8]
+
+    name, _, country_hint = value.partition(",")
+    key = _key(name)
+    hint = countries.get(_country_key(country_hint)) if country_hint.strip() else None
+    if country_hint.strip() and not hint:
+        return []
+    matches = {
+        place for (country, region), places in regions.items()
+        if (not hint or hint[0].country_code == country)
+        and key in _region_keys(country, region)
+        for place in places[:8]
+    }
+    return sorted(matches, key=lambda place: (-place.population, place.name, place.label))[:8]
 
 
 def city_near_words(value: str, *, at_end: bool = False) -> str | None:

@@ -43,7 +43,7 @@ def test_blank_search_and_static_suggestions():
 def test_search_shows_every_dated_sample_flight_in_departure_order():
     departure = today_ist() + timedelta(days=7)
     app = AppTest.from_file("app.py", default_timeout=20).run()
-    show_flights(app, "Patna", "London", departure)
+    show_flights(app, "PAT", "LHR", departure)
     assert not app.exception
     assert not app.radio
     assert any(item.value == "Patna → London" for item in app.subheader)

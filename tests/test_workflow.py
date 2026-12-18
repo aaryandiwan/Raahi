@@ -4,7 +4,7 @@ from unittest.mock import Mock
 import pytest
 from langgraph.types import Command
 
-from raahi.locations import find_places
+from raahi.locations import area_places, find_places
 from raahi.models import Intent, RecommendationChoice, today_ist
 from raahi.providers import ProviderError, demo_extract, gemini_functions
 from raahi.travel_tools import load_catalog, search_flights
@@ -136,10 +136,10 @@ def test_gemini_adapter_sanitizes_errors(monkeypatch, error, message):
 
 def test_catalog_ids_and_dedicated_tool():
     options = [row for mode in ("flight", "train", "bus") for row in load_catalog(mode)]
-    assert len(options) == 48
+    assert len(options) >= 100
     assert len({row.option_id for row in options}) == len(options)
     data = search_flights.invoke({"source": "NEW   DELHI", "destination": "bombay", "budget": 5000})
-    assert data["matching"] == 2
+    assert data["matching"] == 12
     assert [row["option_id"] for row in data["options"]] == ["F11"]
 
 
@@ -278,3 +278,51 @@ def test_exact_ticket_phrasing_in_screenshot():
     _, _, result = run(f"train ticket patna to bangalore on december 25th {year}")
     assert result["trip"]["travel_date"] == f"{year}-12-25"
     assert result["ranked"][0]["mode"] == "train"
+
+@pytest.mark.parametrize(("name", "expected"), [
+    ("DEL", "Delhi"), ("D-E-L", "Delhi"), ("blr", "Bengaluru"),
+    ("BOM", "Mumbai"), ("PAT", "Patna"), ("LHR", "London"),
+    ("JFK", "New York City"), ("DXB", "Dubai"), ("CDG", "Paris"),
+    ("Bengaluru, KA, IND", "Bengaluru"), ("Mumbai, MH", "Mumbai"),
+    ("Patna, BR", "Patna"), ("Austin TX USA", "Austin"), ("London, GBR", "London"),
+])
+def test_place_codes_and_qualified_aliases(name, expected):
+    places = find_places(name)
+    assert len(places) == 1
+    assert places[0].name == expected
+
+
+def test_state_and_country_codes_offer_a_choice_of_cities():
+    assert any(city.name == "Bengaluru" for city in area_places("KA"))
+    assert any(city.name == "Patna" for city in area_places("IN-BR"))
+    assert any(city.name == "Rome" for city in area_places("ITA"))
+    assert all(city.region == "Texas" for city in area_places("TX, USA"))
+    assert area_places("TX, USA")
+
+
+def test_requested_domestic_corridor_covers_multiple_named_carriers():
+    data = search_flights.invoke({"source": "DEL", "destination": "BLR", "travel_date": "2026-12-23"})
+    flights = data["options"]
+    assert len(flights) == 16
+    assert len({row["departure"] for row in flights}) == 16
+    counts = {airline: sum(row["operator"] == airline for row in flights) for airline in
+              ("IndiGo", "Air India", "Akasa Air", "Air India Express", "Emirates")}
+    assert counts == {"IndiGo": 5, "Air India": 5, "Akasa Air": 3, "Air India Express": 3, "Emirates": 0}
+    assert all(row["service_date"] == "2026-12-23" for row in flights)
+
+
+@pytest.mark.parametrize(("source", "destination", "minimum"), [
+    ("PAT", "DEL", 8), ("BOM", "DEL", 12), ("BOM", "PAT", 6),
+])
+def test_domestic_corridors_have_multiple_sample_departures(source, destination, minimum):
+    data = search_flights.invoke({"source": source, "destination": destination, "travel_date": "2026-12-23"})
+    assert len(data["options"]) >= minimum
+    assert {"IndiGo", "Air India"} <= {row["operator"] for row in data["options"]}
+
+
+def test_emirates_used_on_dubai_service_and_dubai_connection():
+    direct = search_flights.invoke({"source": "DXB", "destination": "BLR", "travel_date": "2026-12-23"})
+    assert direct["options"]
+    assert {row["operator"] for row in direct["options"]} == {"Emirates"}
+    london = search_flights.invoke({"source": "BLR", "destination": "LHR", "travel_date": "2026-12-23"})
+    assert any(row["operator"] == "Emirates" and row["itinerary"] == "Via Dubai" for row in london["options"])

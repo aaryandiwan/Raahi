@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
 
-from raahi.locations import city_near_words, country_places, find_places
+from raahi.locations import city_near_words, area_places, find_places
 from raahi.models import Intent, RecommendationChoice, today_ist
 
 Extract = Callable[[str], Intent]
@@ -107,7 +107,7 @@ def _demo_route(request: str) -> tuple[str | None, str | None]:
     split = re.split(r"\bse\b\s+|\s*→\s*", request, maxsplit=1, flags=re.I)
     if len(split) == 2:
         return city_near_words(split[0], at_end=True), city_near_words(split[1])
-    if find_places(request) or country_places(request):
+    if find_places(request) or area_places(request):
         return None, request
     return None, city_near_words(request, at_end=True) or city_near_words(request)
 

@@ -88,7 +88,7 @@ def flight_card(row: dict) -> str:
   </div>
   <div class="flight-service">
     <strong>{escape(row['operator'])}</strong>
-    <span>{escape(row['option_id'])} · {route_type}</span>
+    <span>Sample {escape(row['option_id'])} · {route_type}</span>
   </div>
   <div class="flight-duration">
     <strong>{duration(row['duration_minutes'])}</strong>
@@ -163,8 +163,8 @@ def show_results(result: dict) -> None:
         + (f" · {available} with seats" if count else "")
     )
     if rows:
+        st.caption("Sample schedule only. Departure times, fares, and seats are simulated.")
         st.html('<div class="flight-list">' + "".join(flight_card(row) for row in rows) + "</div>")
-        st.caption("Schedules, fares, and seat counts are simulated.")
         show_booking(result, rows)
     else:
         st.info("No sample flights were found for this search.")
@@ -189,8 +189,8 @@ def main() -> None:
     with st.form("flight_search"):
         st.markdown("### Flight search")
         origin_col, destination_col, date_col = st.columns([1, 1, 0.88])
-        origin = origin_col.text_input("From", placeholder="Departure city", max_chars=150, key="origin")
-        destination = destination_col.text_input("To", placeholder="Destination city", max_chars=150, key="destination")
+        origin = origin_col.text_input("From", placeholder="City or airport code", max_chars=150, key="origin")
+        destination = destination_col.text_input("To", placeholder="City or airport code", max_chars=150, key="destination")
         departure = date_col.date_input(
             "Departure date", value=None, min_value=today_ist(),
             format="DD/MM/YYYY", key="departure",

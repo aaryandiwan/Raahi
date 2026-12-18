@@ -38,8 +38,6 @@ def search_flights(
     source: str, destination: str, budget: int | None = None, travel_date: date | None = None,
 ) -> dict:
     """Find simulated flight services, fares and seat counts for a route and date."""
-    if travel_date is None:
-        return _find("flight", source, destination, budget)
     origins, destinations = find_places(source), find_places(destination)
     if len(origins) != 1 or len(destinations) != 1:
         return {"matching": 0, "options": []}
@@ -47,17 +45,20 @@ def search_flights(
     route = f"{origin.label}|{target.label}"
     fixtures = [
         option for option in load_catalog("flight")
-        if origin.country_code == target.country_code == "IN"
-        and option.source == origin.name and option.destination == target.name
+        if (option.source_country, option.destination_country) == (origin.country_code, target.country_code)
+        and (option.source, option.destination) == (origin.name, target.name)
     ]
-    if fixtures:
+    if travel_date is None:
+        options = fixtures
+    elif fixtures:
         options = [
             row.model_copy(update={
                 "service_date": travel_date,
                 "available_seats": seats_for(route, row.option_id, travel_date, minimum=1 if index == 0 else 0),
-                "itinerary": "Sample domestic service",
+                "itinerary": row.itinerary or "Nonstop sample",
             })
             for index, row in enumerate(fixtures)
+            if row.operating_days is None or travel_date.weekday() in row.operating_days
         ]
     else:
         options = generated_flights(origin, target, travel_date)

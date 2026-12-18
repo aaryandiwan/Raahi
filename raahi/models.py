@@ -1,7 +1,7 @@
 """Schemas shared by the supervisor, workers, and interface."""
 
 from datetime import date, datetime, timedelta, timezone
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -66,6 +66,9 @@ class TravelOption(BaseModel):
     service_date: date | None = None
     available_seats: int | None = Field(default=None, ge=0)
     itinerary: str | None = None
+    source_country: str = Field(default="IN", exclude=True)
+    destination_country: str = Field(default="IN", exclude=True)
+    operating_days: list[Annotated[int, Field(ge=0, le=6)]] | None = Field(default=None, exclude=True)
 
 
 class RecommendationChoice(BaseModel):

@@ -46,3 +46,10 @@
 - The public form now sends structured inputs directly to the existing graph. It asks for a city only when a location is unresolved and keeps the selected departure date.
 - Rendered each scheduled flight chronologically with its departure time, service name, duration, route details, fare, and simulated availability. Preserved the approval form and moved execution details into Agent activity.
 - Ran all 39 tests successfully. In Chrome, checked the 1440-pixel and 390-pixel layouts and searched Patna to London on 15 January 2027. All three sample departures appeared at 06:45, 11:20, and 19:10. Saved the real desktop result to `docs/demo.png`.
+
+### Compact masthead and expanded sample airline departures
+
+- Replaced the large color banner with a low-profile centered wordmark and retained both subtitle lines.
+- Added 3,258 airport codes using [OurAirports open data](https://ourairports.com/data/), plus subdivision aliases and GeoNames ISO country codes. Airport codes resolve to city-level sample results. Region-only requests offer a city choice.
+- Expanded to 118 flight fixtures over 21 route directions. Confirmed route examples from [IndiGo](https://www.goindigo.in/domestic-flights/delhi-to-bengaluru-flights.html), [Air India](https://www.airindia.com/en-in/book-flights/delhi-to-bangalore-flights), [Akasa Air](https://www.akasaair.com/flight-booking/new-delhi-to-bengaluru), [Air India Express](https://www.airindiaexpress.com/en-in/book-flights/delhi-to-bengaluru-flights), and [Emirates](https://www.emirates.com/in/english/destinations/dxb/blr/flights-from-dubai-to-bengaluru/). Emirates examples cover Dubai-linked routes. Sample IDs, fare amounts, schedules, and seats are simulated.
+- Ran 59 tests successfully. In Chrome, checked desktop and phone widths and verified that DEL to BLR on 23 December 2026 renders all 16 departures from 04:55 to 23:10 local time. Updated the real README screenshot with those results.

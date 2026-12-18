@@ -9,7 +9,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
-from raahi.locations import country_places, find_places, suggested_transport
+from raahi.locations import area_places, find_places, suggested_transport
 from raahi.models import Intent, MODES, RecommendationChoice, TravelOption, Trip, validate_date, validate_trip
 from raahi.providers import Choose, Extract, ProviderError
 from raahi.travel_tools import SEARCH_TOOLS
@@ -65,7 +65,7 @@ def supervise(state: State, extract: Extract) -> dict:
         if len(matches) == 1:
             cities[field] = matches[0]
         else:
-            questions[field] = [city.label for city in (matches or country_places(name))]
+            questions[field] = [city.label for city in (matches or area_places(name))]
     if questions:
         question = "Confirm departure and destination cities." if len(questions) == 2 else (
             "Where are you leaving from?" if "source" in questions else "Where would you like to go?"

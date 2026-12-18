@@ -52,7 +52,7 @@ Booking illustrates human-in-the-loop. LangGraph pauses while I review the compa
 16. **What happens when Gemini fails?** Extraction errors stop with feedback. If balanced selection fails, the graph uses its calculated choice.
 17. **How do you verify the project?** Pytest checks actual graph paths and tool output. mocks control model responses. AppTest drives search, selection, approval, and reset.
 18. **What would you change before scaling?** Add durable checkpoint storage, measure parsing quality and latency, introduce stronger request limits, and grow the catalog or connect an authorized data source.
-19. **What can the current app do?** It compares synthetic one-way schedule samples for nine Indian route directions, simulates dated flight availability worldwide, and issues simulated references.
+19. **What can the current app do?** It compares synthetic one-way schedule samples for curated domestic and international routes, simulates dated flight availability worldwide, and issues simulated references.
 
 ## Demo script
 

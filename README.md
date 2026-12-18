@@ -45,17 +45,17 @@ python -m venv .venv
 
 The flight form runs locally without credentials. It passes structured fields directly into the graph. The separate Gemini adapter remains available for graph-level natural-language exercises and comparisons. It is not called by the flight form.
 
-Fill in **From**, **To**, and **Departure date**, then select **Show flights**. The compact route examples are there for inspiration. A country or an ambiguous name in either city field prompts for a city while preserving your date.
+Fill in **From**, **To**, and **Departure date**, then select **Show flights**. Use city names or airport codes such as `DEL`, `BLR`, `PAT`, or `LHR`. State and country qualifiers can also use codes, as in `Mumbai, MH, IND` or `Austin, TX, USA`. The compact route examples are there for inspiration. A country or an ambiguous name in either city field prompts for a city while preserving your date.
 
 - Patna → Bengaluru
 - Patna → London
 - Patna → Italy, then select Rome or another city
 
-The offline [GeoNames](https://www.geonames.org/export/) index covers 36,343 places across the six inhabited continents, with smaller places included for India. Use state or country qualifiers for names such as Springfield, Illinois. The fixed domestic catalogs cover nine route directions, including Patna ↔ Bengaluru. The Flight Agent uses synthetic service profiles for city pairs beyond that catalog.
+The offline [GeoNames](https://www.geonames.org/export/) index covers 36,343 places across the six inhabited continents, with smaller places included for India. Use state or country qualifiers for names such as Springfield, Illinois. The flight catalog has 118 sample services across 21 route directions, including Delhi ↔ Bengaluru, Patna ↔ Delhi, Mumbai ↔ Delhi, and Mumbai ↔ Patna. The Flight Agent uses synthetic service profiles for city pairs beyond the catalog.
 
 ### Demo screenshot
 
-![Raahi showing the centered brand, compact flight search, and chronological sample flights from Patna to London](docs/demo.png)
+![Raahi showing the compact header, DEL to BLR airport-code search, and the sample airline schedule](docs/demo.png)
 
 ### Test
 
@@ -88,4 +88,4 @@ docs/                     Architecture, development journal, interview guide
 
 ### Limitations and next steps
 
-City matching is limited to the bundled index. Transport suggestions use geography and distance and do not verify service. Flight names, fares, times, and seat counts are simulations. Train and bus fixtures are illustrative and date-independent. Live inventory would require an authorized travel data provider. One-way searches and simulated bookings are scoped to the active session.
+City matching is limited to the bundled index. Transport suggestions use geography and distance and do not verify service. Airline names on curated routes provide realistic examples. Departure times, fares, and seat counts are simulated and do not represent live airline inventory. An airport code resolves to its served city. Train and bus fixtures are illustrative and date-independent. Live inventory would require an authorized travel data provider. One-way searches and simulated bookings are scoped to the active session.
