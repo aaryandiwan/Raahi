@@ -274,6 +274,8 @@ def show_leg(
 def show_train_quote(rows: list[dict], key: str) -> None:
     if not rows:
         return
+    st.markdown("**Train fare and availability**")
+    st.caption("RailRadar schedules do not include fares. Select a train and coach class to request a quote. The configured free account currently cannot access RailRadar fare or seat endpoints.")
     choices = {row["option_id"]: row for row in rows}
     row = st.selectbox(
         "Train departure", list(choices), index=None, key=f"quote_train_{key}",
@@ -369,19 +371,19 @@ def show_results(result: dict) -> None:
     if trip["return_date"]:
         out_tab, back_tab = st.tabs(["Outbound", "Return"])
         with out_tab:
-            show_leg(shown, trip, mode, only_available, nonstop=nonstop)
             if live and "train" in modes:
                 show_train_quote([row for row in shown if row["mode"] == "train"], "outbound")
+            show_leg(shown, trip, mode, only_available, nonstop=nonstop)
         with back_tab:
-            show_leg(shown_return, trip, mode, only_available, returning=True, nonstop=nonstop)
             if live and "train" in modes:
                 show_train_quote([row for row in shown_return if row["mode"] == "train"], "return")
+            show_leg(shown_return, trip, mode, only_available, returning=True, nonstop=nonstop)
         if (not live or mode == "flight") and rows and inbound and not (result.get("__interrupt__") or result.get("booking") or result.get("error")):
             st.caption("Try different dates if these departures do not form a bookable round trip.")
     else:
-        show_leg(shown, trip, mode, only_available, nonstop=nonstop)
         if live and "train" in modes:
             show_train_quote([row for row in shown if row["mode"] == "train"], "outbound")
+        show_leg(shown, trip, mode, only_available, nonstop=nonstop)
     show_booking(result, shown, shown_return)
 
 
