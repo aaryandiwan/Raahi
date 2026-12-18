@@ -111,7 +111,7 @@ def test_public_form_uses_live_mode_and_clears_places_on_switch():
         value = find_places(code)[0].label
         app.selectbox(key=field).select(next(label for label, target in choices.items() if target == value))
     app.date_input(key="departure").set_value(today_ist() + timedelta(days=7))
-    next(button for button in app.button if button.label == "Find tickets").click().run()
+    next(button for button in app.button if button.label == "Find my journey").click().run()
     assert not app.exception
     assert any("SERPAPI_API_KEY" in item.value for item in app.info)
     assert not any("Sample Saver" in item.proto.body for item in app.get("html"))

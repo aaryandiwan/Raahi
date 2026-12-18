@@ -15,6 +15,13 @@ Raahi opens on a photo-led homepage. **Explore destinations** jumps to Manali, G
 
 [View the homepage screenshot](docs/homepage.webp). The five local WebP photographs depict Leh, Solang Valley, Palolem, Hawa Mahal, and the Alappuzha backwaters. The homepage's **Photography credits** section links to the Wikimedia Commons originals, creators, and individual licenses. Resized copies retain their source licenses.
 
+### Journey planner
+
+Open **Plan my journey** for the general planner, or choose a discovery card to open a destination-themed version. The hero reuses the homepage photos and switches to a matching scene when you edit the arrival city. Other destinations use the Leh panorama. Regional cards still ask for a supported arrival city. Choose **Find my journey** to submit the standard form.
+
+[View the journey planner screenshot](docs/planner.webp). The planner uses the same Standard and AI-assisted searches, inventory labels, agent traces, and simulated booking approval.
+
+
 ### How it works
 
 ```mermaid

@@ -96,3 +96,7 @@ After migration, all 95 tests passed. A fresh Streamlit process returned a healt
 
 Added an image-led entry page with destination cards, travel moods, and one-click access to the existing planner. The cards use native Streamlit callbacks, and Explore uses an in-page link. Handoffs preserve editable inputs and never submit a search. The Manali destination asks for a nearby Himachal Pradesh arrival city because the bundled index lacks the intended Manali entry. Photography is optimized locally and credited in the app. The graph, agents, and booking logic were left intact.
 Checked the homepage in Chrome at desktop, tablet, and phone widths. Verified the Explore link, planner navigation, Jaipur prefill, and the beach mood handoff in the browser. Verified a real Gemini recommendation and pending approval from the new planner entry using sample inventory.
+
+### Journey planner redesign
+
+Replaced the plain planner header and fixed route suggestions with compact destination-aware photography and welcome copy. Reused the licensed homepage photos. Standard inputs update the scene as the user edits, while search still requires an explicit button press. The region selector, search modes, provider labels, and approval controls continue to use the existing flows. Verified the default and destination-themed planner in Chrome at desktop, tablet, and phone widths. Real Gemini with sample inventory rendered result cards and reached simulated booking approval.

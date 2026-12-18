@@ -17,6 +17,7 @@ from core.models import CABINS, Cabin, Intent, Mode, today_ist
 from core.providers import demo_extract, gemini_functions, gemini_key
 from core.workflow import build_graph
 from homepage import show_homepage
+from planner_ui import planner_header
 
 STYLE = Path(__file__).with_name("ui.css")
 MODES = {"flight": "Flights", "train": "Trains", "bus": "Buses"}
@@ -25,10 +26,12 @@ SORT = {
     "Lowest fare": lambda row: (row["price"] is None, row["price"] or 0, row["departure"], row["option_id"]),
     "Shortest journey": lambda row: (row["duration_minutes"], row["departure"], row["option_id"]),
 }
-ROUTE_IDEAS = (
-    "Patna → Delhi", "Delhi → Patna", "Delhi → Bengaluru", "Patna → Bengaluru",
-    "Patna → London", "Delhi → London", "Bengaluru → London",
-)
+TRANSPORT_LABELS = {"flight": "✈︎  Flights", "train": "🚆︎  Trains", "bus": "🚌︎  Buses"}
+
+
+def planner_quote() -> None:
+    st.html('<p class="planner-quote">The journey is part of the story.</p>')
+
 
 
 def duration(minutes: int) -> str:
@@ -120,7 +123,7 @@ def journey_card(row: dict, trip: dict, *, returning: bool = False) -> str:
     else:
         qualifier = "" if row.get("provider") else "sample "
         availability = f"{seats} {qualifier}{'seat' if seats == 1 else 'seats'}"
-    seat_style = "sold-out" if seats == 0 else "available"
+    seat_style = "unknown" if seats is None else ("sold-out" if seats == 0 else "available")
     departure, arrival = journey_times(row, trip, returning=returning)
     offset = (arrival.date() - departure.date()).days
     arrival_day = f" <small>{offset:+d}d</small>" if offset else ""
@@ -135,6 +138,7 @@ def journey_card(row: dict, trip: dict, *, returning: bool = False) -> str:
         fare = "Check fare below"
     if row.get("fare_kind") in {"listed", "estimated", "sample"} and row["price"] is not None:
         fare = f"{row['fare_kind'].title()} {fare}"
+    source_badge = escape(row.get("provider") or "Sample inventory")
     provenance = ""
     if row.get("provider") == "Yaanmitra":
         freshness = {"snapshot": "Stored snapshot", "live": "Provider search result"}.get(row.get("data_kind"), "")
@@ -150,6 +154,7 @@ def journey_card(row: dict, trip: dict, *, returning: bool = False) -> str:
   <div class="journey-service">
     <strong>{escape(row['operator'])}</strong>
     <span>{service_details}</span>
+    <span class="journey-source">{source_badge}</span>
   </div>
   <div class="journey-time journey-departure">
     <strong>{departure:%H:%M}</strong>
@@ -405,6 +410,12 @@ def apply_discovery() -> None:
             st.session_state.search_type = "AI-assisted"
 
 
+def use_regional_arrival() -> None:
+    if arrival := st.session_state.get("regional_city"):
+        st.session_state.destination = arrival
+        st.session_state.discovery_region = None
+
+
 def return_home() -> None:
     st.session_state.page = "home"
 
@@ -423,27 +434,25 @@ def main() -> None:
         show_homepage()
         return
     apply_discovery()
-    st.button("Back to Raahi home", on_click=return_home)
-    st.html("""
-<header class="brand">
-    <h1>Raahi</h1>
-    <p>Multi-Agent Travel Planning Assistant</p>
-    <p class="tagline">Many agents. One journey.</p>
-</header>
-""")
+    with st.container(key="planner_navigation"):
+        st.button("Back to Raahi home", on_click=return_home)
+    hero = st.empty()
     st.segmented_control("Search type", ["Standard search", "AI-assisted"],
                          default=None if "search_type" in st.session_state else "Standard search",
                          required=True, key="search_type", on_change=clear_results)
     if st.session_state.search_type == "AI-assisted":
-        request = st.text_area("Describe your trip", max_chars=1200, key="trip_request")
-        mood = st.session_state.get("discovery_mood", False)
-        arrival = None
-        if mood:
-            arrival = st.selectbox("Where would you like to go?", list(location_choices("flight")),
-                                   index=None, placeholder="Choose an arrival city", key="mood_destination")
-        with st.form("assistant"):
-            inventory = st.radio("Inventory", ["Live", "Sample"], horizontal=True, key="inventory")
-            submitted = st.form_submit_button("Ask Raahi", type="primary")
+        with st.container(border=True, key="assistant_panel"):
+            request = st.text_area("Describe your trip", max_chars=1200, key="trip_request")
+            mood = st.session_state.get("discovery_mood", False)
+            arrival = None
+            if mood:
+                arrival = st.selectbox("Arrival city", list(location_choices("flight")),
+                                       index=None, placeholder="Choose an arrival city", key="mood_destination")
+            with st.form("assistant"):
+                inventory = st.radio("Inventory", ["Live", "Sample"], horizontal=True, key="inventory")
+                submitted = st.form_submit_button("Ask Raahi", type="primary")
+        hero.html(planner_header(location_choices("flight")[arrival] if arrival else None))
+        planner_quote()
         if submitted and mood and not arrival:
             st.warning("Choose an arrival city before searching.")
         elif submitted:
@@ -462,7 +471,7 @@ def main() -> None:
         mode = st.segmented_control(
             "Travel mode", list(MODES), required=True,
             default=None if "travel_mode" in st.session_state else "flight",
-            format_func=MODES.__getitem__, key="travel_mode", label_visibility="collapsed",
+            format_func=TRANSPORT_LABELS.__getitem__, key="travel_mode", label_visibility="collapsed",
             on_change=change_transport,
         )
         locations = location_choices(mode)
@@ -473,14 +482,11 @@ def main() -> None:
                 if region == "Himachal Pradesh":
                     st.caption("For Manali, choose a nearby arrival city in Himachal Pradesh.")
                 with st.form("regional_arrival", border=False):
-                    arrival = st.selectbox(f"Choose an arrival city in {region}", list(arrivals), index=None)
-                    use_arrival = st.form_submit_button("Use arrival city")
-                if use_arrival and arrival:
-                    st.session_state.destination = arrival
-                    st.session_state.discovery_region = None
+                    st.selectbox(f"Choose an arrival city in {region}", list(arrivals), index=None, key="regional_city")
+                    st.form_submit_button("Use arrival city", on_click=use_regional_arrival)
             else:
                 st.info(f"Choose a nearby arrival city for {region} in the destination field.")
-        with st.form("ticket_search", border=False):
+        with st.container(key="ticket_fields"):
             origin_col, destination_col, date_col, return_col = st.columns([1.25, 1.25, 0.9, 0.9])
             origin = origin_col.selectbox("From", list(locations), index=None, placeholder="", key="origin")
             destination = destination_col.selectbox("To", list(locations), index=None, placeholder="", key="destination")
@@ -496,11 +502,9 @@ def main() -> None:
             else:
                 action = st
                 cabin = "Economy"
-            submitted = action.form_submit_button("Find tickets", type="primary")
-    st.html(
-        '<aside class="route-ideas"><p>Where would you like to go?</p><div>'
-        + "".join(f"<span>{route}</span>" for route in ROUTE_IDEAS) + "</div></aside>"
-    )
+            submitted = action.button("Find my journey", type="primary")
+    hero.html(planner_header(locations.get(destination), region))
+    planner_quote()
     if submitted:
         if origin and destination and departure:
             start_search(locations[origin], locations[destination], departure, mode, return_date, cabin)

@@ -35,7 +35,7 @@ def find_tickets(app, origin, destination, departure, mode="flight", return_date
     app.date_input(key="return_date").set_value(return_date)
     if mode == "flight":
         app.selectbox(key="cabin").select(cabin)
-    return widget(app, "Find tickets").click().run()
+    return widget(app, "Find my journey").click().run()
 
 
 def journey_list(app):
@@ -43,7 +43,7 @@ def journey_list(app):
                 if 'class="journey-list"' in element.proto.body)
 
 
-def test_blank_search_and_static_suggestions():
+def test_blank_search_and_generic_planner():
     app = AppTest.from_file("app.py", default_timeout=20).run()
     next(button for button in app.button if button.label == "Plan my journey").click().run()
     assert not app.exception
@@ -55,12 +55,10 @@ def test_blank_search_and_static_suggestions():
     assert app.selectbox(key="destination").value is None
     assert app.selectbox(key="destination").proto.placeholder.strip() == ""
     assert app.date_input(key="departure").value is None
-    suggestions = next(item.proto.body for item in app.get("html") if "route-ideas" in item.proto.body
-                       and "Patna" in item.proto.body)
-    assert "Patna → Bengaluru" in suggestions
-    assert "Bengaluru → London" in suggestions
-    assert "<a" not in suggestions.replace("<aside", "") and "<button" not in suggestions
-    widget(app, "Find tickets").click().run()
+    html = [item.proto.body for item in app.get("html")]
+    assert any('data-scene="hero"' in body for body in html)
+    assert all("route-ideas" not in body and "Where would you like to go?" not in body for body in html)
+    widget(app, "Find my journey").click().run()
     assert any("Enter both cities and a departure date" in item.value for item in app.warning)
 
 
@@ -204,6 +202,7 @@ def test_home_destination_handoff(destination):
     assert not app.selectbox
     widget(app, f"Plan for {destination}").click().run()
     assert not app.exception
+    assert any(f'data-scene="{destination.lower()}"' in item.proto.body for item in app.get("html"))
     assert app.selectbox(key="origin").value is None
     assert app.date_input(key="departure").value is None
     field = app.selectbox(key="destination")
@@ -219,6 +218,7 @@ def test_home_destination_handoff(destination):
     edited = next(option for option in field.options if "Delhi, Delhi, India" in option)
     app.selectbox(key="destination").select(edited).run()
     assert app.selectbox(key="destination").value == edited
+    assert any('data-scene="hero"' in item.proto.body for item in app.get("html"))
     assert "result" not in app.session_state
 
 

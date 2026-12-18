@@ -3,22 +3,6 @@
     max-width: 1050px;
     padding: .65rem clamp(1rem, 4vw, 3rem) 3rem;
 }
-.brand {
-    text-align: center;
-    padding: .1rem .5rem .35rem;
-    border-bottom: 1px solid #d9e2ec;
-}
-.brand h1 {
-    color: #16344d;
-    font-size: clamp(1.8rem, 4vw, 2.2rem);
-    line-height: 1.07;
-    margin: 0 0 .2rem;
-    padding: 0;
-    font-weight: 650;
-    letter-spacing: -.035em;
-}
-.brand p { color: #304a61; margin: 0; font-size: .88rem; line-height: 1.22; font-weight: 550; }
-.brand .tagline { color: #536a7f; font-size: .8rem; margin-top: .15rem; font-weight: 400; }
 [data-testid="stForm"] {
     background: #fff;
     border: 1px solid #d9e2ec;
@@ -26,19 +10,6 @@
     padding: .9rem 1.1rem;
 }
 [data-testid="stForm"] [role="group"] { gap: .3rem; }
-.st-key-search_panel {
-    background: #fff;
-    border-radius: 16px;
-}
-.st-key-search_panel [data-testid="stForm"] {
-    background: transparent;
-    border: 0;
-    padding: 0;
-}
-.route-ideas { margin: .1rem 0 .45rem; padding: .18rem .24rem; color: #40566c; }
-.route-ideas p { margin: 0 0 .5rem; font-size: .86rem; font-weight: 650; }
-.route-ideas div { display: flex; flex-wrap: wrap; gap: .3rem .95rem; }
-.route-ideas span { font-size: .81rem; line-height: 1.4; }
 .journey-list { display: grid; gap: .55rem; }
 .journey-card {
     display: grid;
@@ -63,7 +34,7 @@
 .journey-time small { font-size: .69rem; color: #40566c; vertical-align: super; }
 .journey-card .available { color: #185c49; }
 .journey-card .sold-out { color: #9b3b26; }
-@media (max-width: 670px) {
+@media (max-width: 780px) {
     .st-key-search_panel [data-testid="stHorizontalBlock"]:has([data-testid="stDateInput"]) {
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -211,4 +182,139 @@
     .st-key-hero_actions [data-testid="stColumn"] { width: 100% !important; min-width: 0 !important; }
     .destination-story > div { padding: .65rem .55rem .15rem; }
     .destination-story h3 { font-size: 1.32rem; }
+}
+
+/* Journey planner */
+.stMain:has(.planner-hero) { background: #f8f5ef; }
+.stMainBlockContainer:has(.planner-hero) {
+    max-width: 1160px;
+    padding: .85rem clamp(.9rem, 4vw, 2.5rem) 3rem;
+}
+.st-key-planner_navigation button {
+    color: #245e59;
+    background: transparent;
+    border: 0;
+    min-height: 2.3rem;
+    padding: .25rem .55rem;
+    font-weight: 600;
+}
+.st-key-planner_navigation button::before { content: "\2190"; }
+.st-key-planner_navigation button:hover { color: #142f3d; background: #ecebe1; }
+.planner-hero {
+    position: relative;
+    display: grid;
+    align-content: center;
+    min-height: clamp(11rem, 24vw, 16rem);
+    box-sizing: border-box;
+    isolation: isolate;
+    padding: clamp(1.1rem, 4vw, 2.4rem);
+    border-radius: 20px;
+    overflow: hidden;
+    color: #fffaf2;
+    background: linear-gradient(90deg, #102c38f2, #102c38bb 48%, #102c383d),
+                var(--planner-photo) 60% center / cover no-repeat #183643;
+}
+.planner-hero[data-scene="jaipur"] { background-position: 60% 42%; }
+.planner-hero[data-scene="goa"] { background-position: center 60%; }
+.planner-hero-copy .planner-eyebrow {
+    margin: 0 0 .55rem;
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .145em;
+}
+.planner-hero h1 {
+    padding: 0;
+    margin: 0 0 .55rem;
+    color: #fffaf2;
+    font: 500 clamp(2rem, 5vw, 3.65rem)/1.02 Georgia, "Times New Roman", serif;
+    letter-spacing: -.04em;
+}
+.planner-hero-copy p { max-width: 28rem; margin: 0; color: #fffaf2; font-size: .99rem; }
+.planner-photo-label {
+    position: absolute;
+    bottom: .75rem;
+    right: .85rem;
+    margin: 0;
+    padding: .32rem .52rem;
+    background: #122c36dc;
+    border-radius: 6px;
+    color: #fffaf2;
+    font-size: .72rem;
+}
+.planner-welcome { margin: .65rem .08rem 0; color: #3d5c56; font-size: .9rem; }
+.st-key-search_panel, .st-key-assistant_panel {
+    background: #fffefa;
+    border: 1px solid #e4e0d6;
+    border-radius: 20px;
+    padding: clamp(.8rem, 2.5vw, 1.4rem);
+    box-shadow: 0 9px 24px #243b3510;
+}
+.st-key-assistant_panel [data-testid="stForm"], .st-key-search_panel [data-testid="stForm"] {
+    padding: .55rem .7rem;
+    background: #f7f6ef;
+    border: 1px solid #e8e3d7;
+    border-radius: 12px;
+}
+.stMain:has(.planner-hero) [data-testid="stButtonGroup"] button {
+    min-height: 2.5rem;
+    padding-inline: clamp(.6rem, 2vw, 1rem);
+    color: #264251;
+}
+.stMain:has(.planner-hero) [data-testid="stButtonGroup"] button:is([aria-pressed="true"], [data-testid$="Active"]) {
+    background: #dbece6;
+    border-color: #417d75;
+    color: #153f3c;
+    font-weight: 650;
+}
+.stMain:has(.planner-hero) :is([data-baseweb="select"] > div, [data-baseweb="input"], [data-baseweb="textarea"]) {
+    background-color: #f5f5ee;
+    border-color: #e3e2d8;
+}
+.stMain:has(.planner-hero) button[kind="primary"] {
+    background: #17465b;
+    border-color: #17465b;
+    color: #fff;
+    min-height: 2.65rem;
+    font-weight: 650;
+}
+.stMain:has(.planner-hero) button[kind="primary"]:hover { background: #235e6f; border-color: #235e6f; }
+.stMain:has(.planner-hero) button:focus-visible { outline: 2px solid #2c7d75; outline-offset: 2px; }
+.planner-quote {
+    margin: 0;
+    color: #53695f;
+    font: italic 1rem/1.4 Georgia, serif;
+    padding: .1rem .5rem .1rem .72rem;
+    border-left: 2px solid #b5c8be;
+}
+.journey-card {
+    border: 1px solid #e4e0d6;
+    border-radius: 15px;
+    background: #fffefa;
+    box-shadow: 0 3px 12px #243b350b;
+}
+.journey-card:hover { border-color: #bacbc3; }
+.journey-card .journey-fare strong { color: #17465b; }
+.journey-card .journey-source {
+    display: inline-block;
+    margin-top: .5rem;
+    padding: .18rem .38rem;
+    border-radius: 5px;
+    background: #ecf1eb;
+    color: #2e5b52;
+    font-size: .67rem;
+    font-weight: 650;
+}
+.journey-card .unknown { color: #536478; }
+.journey-card .journey-fare { overflow-wrap: anywhere; }
+@media (max-width: 680px) {
+    .planner-hero { padding-bottom: 2.75rem; border-radius: 14px; }
+    .planner-photo-label { right: .65rem; bottom: .55rem; }
+    .planner-hero-copy p { font-size: .9rem; }
+    .st-key-ticket_fields [data-testid="stHorizontalBlock"]:not(:has([data-testid="stDateInput"])) {
+        flex-wrap: wrap;
+    }
+    .st-key-ticket_fields [data-testid="stHorizontalBlock"]:not(:has([data-testid="stDateInput"])) > [data-testid="stColumn"] {
+        width: auto !important;
+        min-width: 10rem !important;
+    }
 }
