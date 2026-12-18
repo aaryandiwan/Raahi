@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from raahi.locations import Place
+
 Mode = Literal["flight", "train", "bus"]
 Priority = Literal["balanced", "cheapest", "fastest"]
 MODES = ("flight", "train", "bus")
@@ -20,17 +22,6 @@ ALIASES = {
     "calcutta": "Kolkata",
     "patna": "Patna",
 }
-SUPPORTED_ROUTES = {
-    ("Delhi", "Mumbai"),
-    ("Delhi", "Bengaluru"),
-    ("Delhi", "Hyderabad"),
-    ("Delhi", "Kolkata"),
-    ("Delhi", "Patna"),
-    ("Patna", "Delhi"),
-    ("Mumbai", "Bengaluru"),
-}
-
-
 def today_ist() -> date:
     return datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
 
@@ -46,11 +37,16 @@ class Intent(BaseModel):
     budget: int | None = Field(default=None, description="Whole INR")
     modes: list[Mode] = Field(default_factory=list)
     priority: Priority = "balanced"
+    compare_all: bool = False
 
 
 class Trip(BaseModel):
     source: str
     destination: str
+    source_label: str
+    destination_label: str
+    source_country: str
+    destination_country: str
     travel_date: date | None
     budget: int | None = Field(gt=0, le=10_000_000)
     modes: list[Mode]
@@ -73,24 +69,17 @@ class RecommendationChoice(BaseModel):
     option_id: str
 
 
-def validate_trip(intent: Intent) -> Trip:
-    if not intent.source or not intent.destination:
-        raise ValueError("Choose a departure city and destination.")
-    source = canonical_city(intent.source)
-    destination = canonical_city(intent.destination)
-    if source is None or destination is None:
-        raise ValueError("A city is outside the sample network. Check the supported routes.")
+def validate_trip(intent: Intent, source: Place, destination: Place, modes: list[Mode]) -> Trip:
     if source == destination:
         raise ValueError("Departure and destination must be different.")
     travel_date = validate_date(intent.travel_date) if intent.travel_date is not None else None
     if intent.budget is not None and not 0 < intent.budget <= 10_000_000:
         raise ValueError("Enter a budget between ₹1 and ₹1,00,00,000.")
-    if (source, destination) not in SUPPORTED_ROUTES:
-        raise ValueError("That direction is outside the sample network. Check the supported routes.")
     return Trip(
-        source=source, destination=destination, travel_date=travel_date,
-        budget=intent.budget, modes=[mode for mode in MODES if not intent.modes or mode in intent.modes],
-        priority=intent.priority,
+        source=source.name, destination=destination.name, source_label=source.label,
+        destination_label=destination.label, source_country=source.country_code,
+        destination_country=destination.country_code, travel_date=travel_date,
+        budget=intent.budget, modes=modes, priority=intent.priority,
     )
 
 

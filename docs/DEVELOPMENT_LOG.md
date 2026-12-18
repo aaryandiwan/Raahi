@@ -26,3 +26,10 @@
 - Expanded offline parsing for destination-first requests, common written dates and month typos, relative dates, and budget shorthand. Added six synthetic Patna-to-Delhi options.
 - Added date selection to booking approval for searches with no date. The booking node validates the final date before issuing a simulated reference.
 - Ran the full suite with 33 passing tests. Chrome verified the original Patna-to-Delhi phrasing, the extracted 25 December 2026 date and ₹3,000 budget, and the rendered comparison. Updated the README screenshot with that run.
+
+### Guided transport and worldwide destination lookup
+
+- Added a 36,343-place offline index from the GeoNames city, country, and administrative-region datasets. Recorded the CC BY 4.0 attribution and added a reproducible index builder in `scripts/build_city_index.py`.
+- Added city disambiguation and a transport follow-up. The supervisor preserves city and date while waiting for the user. The workers only start after the user specifies a mode or explicitly asks for comparison.
+- Added Patna–Bengaluru sample flights, trains, and buses in both directions. International and other routes get public ticket links even if there are no sample rows. Those links include the date when provided. No live fares or seat counts are ingested by Raahi.
+- Ran `python -m pytest -q --tb=short` with 35 passes in 5.42 seconds. Chrome verified the transport prompt, train-only Patna-to-Bengaluru results and links, then the flight-only suggestion and dated Google Flights link for Patna to London. Updated the demo screenshot from the real domestic flow.

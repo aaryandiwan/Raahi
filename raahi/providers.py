@@ -12,7 +12,8 @@ from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
 
-from raahi.models import ALIASES, Intent, RecommendationChoice, today_ist
+from raahi.locations import city_near_words, find_places
+from raahi.models import Intent, RecommendationChoice, today_ist
 
 Extract = Callable[[str], Intent]
 Choose = Callable[[list[dict]], RecommendationChoice]
@@ -66,7 +67,9 @@ def gemini_functions(key: str) -> tuple[Extract, Choose]:
             "For a single city without a direction marker, treat it as the destination. Correct obvious month misspellings. "
             "Resolve clear relative dates and use the next occurrence for dates without a year. "
             "Preserve explicit past dates. For impossible dates preserve the invalid values for validation. "
-            "Use only an explicitly stated budget, in whole INR. Interpret transport restrictions and cheapest/fastest intent.",
+            "Accept casual English and Hinglish. Preserve stated state and country qualifiers. "
+            "Use only an explicitly stated budget in whole INR and only explicit transport preferences. "
+            "Set compare_all true only when the user expressly asks to compare across modes.",
             request,
         )
 
@@ -81,26 +84,31 @@ def gemini_functions(key: str) -> tuple[Extract, Choose]:
     return extract, choose
 
 
-CITY_NAMES = "|".join(re.escape(name) for name in sorted(ALIASES, key=len, reverse=True))
 MONTHS = {name.lower(): number for number, name in enumerate(month_name) if number}
 MONTHS.update({name[:3]: number for name, number in list(MONTHS.items())})
 
 
 def _demo_route(request: str) -> tuple[str | None, str | None]:
-    # Recognize explicit roles first, including cities outside the sample network.
-    city = r"([a-z]+(?:[ \t]+[a-z]+)*?)"
-    boundary = r"(?=\s+(?:from|to|on|today|tomorrow|with|and|budget|under|by|for|compare|prefer|please|flight|train|bus)\b|[.,;!?]|\s+\d|\s*$)"
-    departure = re.search(rf"\bfrom\s+{city}{boundary}", request, re.I)
-    destination = re.search(rf"\bto\s+(?!book\b|travel\b|go\b|get\b|find\b|visit\b|compare\b|see\b|fly\b){city}{boundary}", request, re.I)
-    if departure and destination:
-        return departure[1], destination[1]
-    bare_route = re.search(rf"\b({CITY_NAMES})\s*(?:\bto\b|\u2192)\s*({CITY_NAMES})\b", request, re.I)
-    if bare_route:
-        return bare_route[1], bare_route[2]
-    if departure or destination:
-        return (departure[1] if departure else None, destination[1] if destination else None)
-    cities = re.findall(rf"\b({CITY_NAMES})\b", request, re.I)
-    return None, cities[0] if len(cities) == 1 else None
+    city = r"([^\W\d_]+(?:['’\-, \t]+[^\W\d_]+)*?)"
+    boundary = r"(?=\s+(?:from|to|on|today|tomorrow|with|and|budget|under|by|for|compare|prefer|please|flight|train|bus|jaana|jana|jaane|jane|jaunga|hai|ko|tak)\b|[.;!?]|\s+\d|\s*$)"
+    source = re.search(rf"\bfrom\s+{city}{boundary}", request, re.I)
+    destinations = list(re.finditer(
+        rf"\bto\s+(?!book\b|travel\b|go\b|get\b|find\b|visit\b|compare\b|see\b|fly\b){city}{boundary}",
+        request, re.I,
+    ))
+    target = destinations[0] if destinations else None
+    if source and target:
+        return source[1], target[1]
+    if target:
+        return city_near_words(request[:target.start()], at_end=True), target[1]
+    if source:
+        return source[1], city_near_words(request[:source.start()], at_end=True)
+    split = re.split(r"\bse\b\s+|\s*→\s*", request, maxsplit=1, flags=re.I)
+    if len(split) == 2:
+        return city_near_words(split[0], at_end=True), city_near_words(split[1])
+    if find_places(request):
+        return None, request
+    return None, city_near_words(request, at_end=True) or city_near_words(request)
 
 
 def _demo_date(request: str) -> str | None:
@@ -108,32 +116,37 @@ def _demo_date(request: str) -> str | None:
         return match[0]
     if match := re.search(r"\b(today|tomorrow)\b", request, re.I):
         return (today_ist() + timedelta(days=match[1].lower() == "tomorrow")).isoformat()
-    match = re.search(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]+)(?:\s*,?\s+(\d{4}))?\b", request, re.I)
-    if not match:
-        return None
-    day, word, year = match.groups()
-    word = word.lower()
-    if word not in MONTHS:
-        closest = get_close_matches(word, MONTHS, n=1, cutoff=0.8)
-        if not closest:
-            return None
-        word = closest[0]
-    today = today_ist()
-    month, day = MONTHS[word], int(day)
-    chosen_year = int(year) if year else today.year + ((month, day) < (today.month, today.day))
-    return f"{chosen_year:04d}-{month:02d}-{day:02d}"
+    formats = (
+        r"\b(?P<day>\d{1,2})(?:st|nd|rd|th)?\s+(?P<month>[a-z]+)(?:\s*,?\s+(?P<year>\d{4}))?\b",
+        r"\b(?P<month>[a-z]+)\s+(?P<day>\d{1,2})(?:st|nd|rd|th)?(?:\s*,?\s+(?P<year>\d{4}))?\b",
+    )
+    for pattern in formats:
+        for match in re.finditer(pattern, request, re.I):
+            word = match["month"].lower()
+            if word not in MONTHS:
+                closest = get_close_matches(word, MONTHS, n=1, cutoff=0.8)
+                if not closest:
+                    continue
+                word = closest[0]
+            today = today_ist()
+            month, day = MONTHS[word], int(match["day"])
+            chosen_year = int(match["year"]) if match["year"] else today.year + ((month, day) < (today.month, today.day))
+            return f"{chosen_year:04d}-{month:02d}-{day:02d}"
+    return None
 
 
 def demo_extract(request: str) -> Intent:
     source, destination = _demo_route(request)
-    budget = re.search(r"(?:\u20b9|INR\s*|Rs\.?\s*|(?:budget(?:\s+is|\s+of)?|under)\s+)(-?\d[\d,]*)(?:\s*(k)\b)?", request, re.I)
+    budget = re.search(r"(?:₹|INR\s*|Rs\.?\s*|(?:budget(?:\s+is|\s+of)?|under)\s+)(-?\d[\d,]*)(?:\s*(k)\b)?", request, re.I)
     if not budget:
         budget = re.search(r"(-?\d[\d,]*)(?:\s*(k)\b)?\s*(?:rupees|INR|Rs\.?)\b", request, re.I)
     words = request.casefold()
-    modes = [
-        mode for mode in ("flight", "train", "bus")
-        if re.search(rf"\b{mode}(?:s|es)?\b", words)
-    ]
+    mode_patterns = {
+        "flight": r"\b(?:flights?|fly|planes?|airplanes?|by air)\b",
+        "train": r"\b(?:trains?|rail|railway)\b",
+        "bus": r"\b(?:bus|buses|coach)\b",
+    }
+    modes = [mode for mode, pattern in mode_patterns.items() if re.search(pattern, words)]
     priority = "cheapest" if re.search(r"\b(?:cheap|cheapest|lowest fare)\b", words) else "balanced"
     if re.search(r"\b(?:fastest|shortest)\b", words):
         priority = "fastest"
@@ -142,6 +155,7 @@ def demo_extract(request: str) -> Intent:
         destination=destination,
         travel_date=_demo_date(request),
         budget=int(budget[1].replace(",", "")) * (1000 if budget[2] else 1) if budget else None,
-        modes=modes or (["flight"] if re.search(r"\bfly\b", words) else []),
+        modes=modes,
         priority=priority,
+        compare_all=not modes and bool(re.search(r"\bcompare\b", words)),
     )

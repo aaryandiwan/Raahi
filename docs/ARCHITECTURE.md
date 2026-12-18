@@ -5,6 +5,8 @@ Raahi keeps flexible language understanding at the edge and applies Python rules
 ```mermaid
 flowchart TD
     START([START]) --> supervisor
+    supervisor -->|needs city or transport choice| question[Show follow-up]
+    question -->|saved intent plus answer| supervisor
     supervisor -->|validation or provider failure| END([END])
     supervisor -->|flight selected| flight[Flight Agent calls search_flights]
     supervisor -->|train selected| train[Train Agent calls search_trains]
@@ -12,7 +14,7 @@ flowchart TD
     flight --> comparison
     train --> comparison
     bus --> comparison
-    comparison -->|empty results| END
+    comparison -->|no sample fares| END
     comparison -->|ranked choices| booking
     booking --> pause[interrupt: selection and approval]
     pause --> command[Same thread: Command resume]
@@ -25,18 +27,18 @@ flowchart TD
 
 | Node | Behavior | Shared state updates |
 | --- | --- | --- |
-| `supervisor` | Calls Gemini for structured intent or uses the offline parser. Canonicalizes city names and checks date, budget, direction, and modes. | `trip`, `trace`, `error`, or saved `intent` and `missing_cities` |
-| `flight`, `train`, `bus` | Each worker invokes its own LangChain tool with the canonical route and INR ceiling. | `options`, `trace` |
+| `supervisor` | Extracts intent, resolves cities using GeoNames, checks filters, and asks about transport when needed. | `trip`, `trace`, `error`, or saved `intent` with `city_questions` or `transport_choices` |
+| `flight`, `train`, `bus` | Each worker prepares a public search link and checks the illustrative catalog on domestic Indian trips. | `options`, `ticket_links`, `trace` |
 | `comparison` | Ranks returned rows and optionally asks Gemini to select a shortlist ID. | `ranked`, `recommendation`, `trace`, or `error` |
 | `booking` | Interrupts until the user decides. Revalidates approval and the selected ID after resume. | `booking`, `trace`, or `error` |
 
-`State` starts with the user's `request`. `route_searches` returns the requested node names or `END`. An unrestricted trip fans out to all three workers in one graph superstep. Additive reducers append options and events from workers to shared state. Comparison runs in the following superstep with the combined results. The UI renders those events and reads the actual interrupt payload for pending approval.
+`State` starts with the user's `request`. `route_searches` returns the requested node names or `END`. Once modes are supplied or explicitly compared, the selected workers run in one graph superstep. A follow-up runs only the supervisor before the user responds. Additive reducers append options and events from workers to shared state. Comparison runs in the following superstep with the combined results. The UI renders those events and reads the actual interrupt payload for pending approval.
 
 ## Providers and grounding
 
 `gemini_functions` wraps `ChatGoogleGenerativeAI` with Pydantic schemas for intent and shortlist selection. The supervisor accepts a natural-language request and Python validates the returned values. If a city is missing, the graph stops and Streamlit asks for the missing field. The next search uses the saved intent with the city answer and preserves the original filters. Route tools are called by graph workers through `tool.invoke`, so Gemini does not generate search arguments directly or execute those tools. `demo_extract` supports short routes, destination-first wording, common date formats and relative dates, INR budgets, mode keywords, and a limited ranking vocabulary. Dates and budgets can be omitted while browsing.
 
-A cheapest or fastest request uses the matching metric, with a deterministic tie break. For balanced requests the default score is fare divided by the minimum fare plus duration divided by the minimum duration. Lower is better. The shortlist includes this balanced candidate, the lowest fare, and the shortest journey. Gemini can return one listed ID. If it fails or returns an unknown ID, the graph keeps the deterministic choice. Explanations use catalog facts and observed differences. Empty results stay empty.
+A cheapest or fastest request uses the matching metric, with a deterministic tie break. For balanced requests the default score is fare divided by the minimum fare plus duration divided by the minimum duration. Lower is better. The shortlist includes this balanced candidate, the lowest fare, and the shortest journey. Gemini can return one listed ID. If it fails or returns an unknown ID, the graph keeps the deterministic choice. Explanations use catalog facts and observed differences. If the catalog has no matching rows, the selected agents’ ticket links are still displayed, and there is no booking interrupt.
 
 ## Approval and failures
 

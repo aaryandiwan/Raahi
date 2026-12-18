@@ -152,5 +152,49 @@
     "duration_minutes": 112,
     "price": 4950,
     "category": "Economy"
+  },
+  {
+    "option_id": "F81",
+    "mode": "flight",
+    "operator": "Aster Air",
+    "source": "Patna",
+    "destination": "Bengaluru",
+    "departure": "08:50",
+    "duration_minutes": 155,
+    "price": 5200,
+    "category": "Economy"
+  },
+  {
+    "option_id": "F82",
+    "mode": "flight",
+    "operator": "Meridian Skies",
+    "source": "Patna",
+    "destination": "Bengaluru",
+    "departure": "16:35",
+    "duration_minutes": 160,
+    "price": 5900,
+    "category": "Economy"
+  },
+  {
+    "option_id": "F91",
+    "mode": "flight",
+    "operator": "Aster Air",
+    "source": "Bengaluru",
+    "destination": "Patna",
+    "departure": "08:50",
+    "duration_minutes": 155,
+    "price": 5200,
+    "category": "Economy"
+  },
+  {
+    "option_id": "F92",
+    "mode": "flight",
+    "operator": "Meridian Skies",
+    "source": "Bengaluru",
+    "destination": "Patna",
+    "departure": "16:35",
+    "duration_minutes": 160,
+    "price": 5900,
+    "category": "Economy"
   }
 ]

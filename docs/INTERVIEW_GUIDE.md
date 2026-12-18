@@ -41,7 +41,7 @@ Booking illustrates human-in-the-loop. LangGraph pauses while I review the compa
 5. **Why LangChain?** It provides the Gemini chat adapter, schema-controlled responses, and the structured runtime interface for the local tools.
 6. **How does Gemini work here?** It extracts intent and can choose one existing ID for a balanced recommendation. A Pydantic schema defines each response.
 7. **How are the tools called?** Each worker calls its own decorated tool through `.invoke()` with validated route and budget inputs. The tool reads the matching local JSON.
-8. **How does routing work?** The mode list determines the node names returned by `route_searches`. The default includes all three modes.
+8. **How does routing work?** The mode list determines the node names returned by `route_searches`. If a request leaves the mode open, the supervisor asks the user before searching. The suggested modes depend on the cities and journey distance.
 9. **How do workers communicate?** Each returns a partial update. LangGraph merges results and trace lists through reducers so the comparison sees all results.
 10. **Where does the graph end?** Validation failure terminates after the supervisor, no results terminate after comparison, and a booking decision terminates after the booking node.
 11. **How do you avoid fabricated travel options?** All fares and durations originate in JSON; the recommendation ID must be in the shortlist. The explanation reads verified fields from state.
@@ -52,12 +52,12 @@ Booking illustrates human-in-the-loop. LangGraph pauses while I review the compa
 16. **What happens when Gemini fails?** Extraction errors stop with feedback. If balanced selection fails, the graph uses its calculated choice.
 17. **How do you verify the project?** Pytest checks actual graph paths and tool output. mocks control model responses. AppTest drives search, selection, approval, and reset.
 18. **What would you change before scaling?** Add durable checkpoint storage, measure parsing quality and latency, introduce stronger request limits, and grow the catalog or connect an authorized data source.
-19. **What can the current app do?** It compares synthetic one-way schedule samples for seven route directions, all independent of the requested date, and issues simulated references.
+19. **What can the current app do?** It compares synthetic one-way schedule samples for nine Indian route directions and prepares worldwide external ticket searches, all independent of the requested date, and issues simulated references.
 
 ## Demo script
 
 1. Open the app and select **Offline demo** for a repeatable run, or **Google Gemini** if a working key is available.
-2. Submit the default request. Show the supervisor dispatch and each worker's tool event. Point out the comparison and the pending booking interrupt. The short default request leaves the date flexible until booking.
+2. Submit the default Patna-to-Bengaluru request and pick a date and Train. Show that only the train worker runs, then point out the external ticket link and the separate sample fares. Repeat with Patna to London to show the flight recommendation.
 3. Click **Confirm simulation** before selecting and approving to show the guard. Then select the recommended option, check approval, and show the reference.
 4. Reset and enter “Cheapest train to Delhi under ₹3,000.” Choose Patna when asked for a departure city. Show that the trace contains one search worker.
 
