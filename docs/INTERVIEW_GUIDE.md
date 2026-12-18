@@ -1,12 +1,16 @@
 # Raahi interview guide
 
+**Standard search** sends structured fields to LangGraph and queries configured live providers. **AI-assisted** sends a natural-language request to Gemini for structured intent, then uses the same graph. Choose **Sample** for simulated inventory or **Live** for provider results. Configure `GEMINI_API_KEY` in the local `.env` for AI-assisted search. Live flight and Indian rail searches use `SERPAPI_API_KEY` and `RAILRADAR_API_KEY`. Live bus inventory is currently unavailable.
+
+Python validates routes and dispatches deterministic workers with LangChain `tool.invoke`. Gemini can recommend an existing eligible ID from retrieved results. Python validates that ID, applies budget constraints, and writes the explanation from retrieved facts. The Agent execution panel shows actual node events. LangGraph pauses simulated booking with `interrupt()` and resumes the same thread with `Command(resume=...)` after explicit approval. Model-selected tool calls are deferred.
+
 ## 30-second pitch
 
 Raahi is a multi-agent travel planning proof of concept. I choose flight, train, or bus, select cities and dates, and can request a return. LangGraph validates the request and calls the corresponding agent. The app compares sample fares and durations and requires explicit approval to issue a simulated booking reference. Agent execution events are available in the backend state.
 
 ## Two-minute technical walkthrough
 
-The public form constructs a Pydantic intent directly. When the graph is used with free-text input, the supervisor can use Gemini through LangChain to produce that intent. Python checks that the fields make sense, standardizes names such as Bombay to Mumbai and asks for a city when given a country. LangGraph uses the validated mode list to choose which workers to run. Each worker invokes a dedicated local tool. Each selected agent returns dated sample services with prices, departure times, and simulated seat counts. The graph uses list reducers to collect search results and trace events from parallel workers.
+The standard form constructs a Pydantic intent directly. In AI-assisted mode, the supervisor uses Gemini through LangChain to produce that intent from free text. Python checks that the fields make sense, standardizes names such as Bombay to Mumbai and asks for a city when given a country. LangGraph uses the validated mode list to choose which workers to run. Each worker invokes a dedicated tool for the selected inventory source. Live flights and Indian rail use HTTPS APIs, while the sample tools use bundled data. The graph uses list reducers to collect search results and trace events from parallel workers.
 
 The comparison stage sorts affordable options using cost and duration. If I ask for the cheapest or fastest, ranking is entirely deterministic. Flight-only searches default to the cheapest available sample flight. For a balanced Gemini search, the model chooses an ID from an existing shortlist. Python rejects unknown IDs and builds the comparison text from the same data shown in the table. The offline demo uses its own parser and deterministic ranking.
 

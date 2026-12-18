@@ -1,6 +1,6 @@
 """Raahi's one-way ticket search and simulated booking interface."""
 
-from datetime import date
+from datetime import date, datetime
 from html import escape
 from pathlib import Path
 from uuid import uuid4
@@ -9,16 +9,17 @@ import streamlit as st
 from langgraph.types import Command
 
 from raahi.journey_times import fits_return, journey_times
+from raahi.live_inventory import LiveInventoryError, RAIL_CLASSES, train_quote
 from raahi.locations import location_choices
 from raahi.models import CABINS, Cabin, Intent, Mode, today_ist
-from raahi.providers import demo_extract
-from raahi.workflow import build_graph
+from raahi.providers import demo_extract, gemini_functions, gemini_key
+from raahi.workflow import bookable_option, build_graph, within_booking_budget
 
 STYLE = Path(__file__).with_name("ui.css")
 MODES = {"flight": "Flights", "train": "Trains", "bus": "Buses"}
 SORT = {
     "Departure time": lambda row: (row["departure"], row["option_id"]),
-    "Lowest fare": lambda row: (row["price"], row["departure"], row["option_id"]),
+    "Lowest fare": lambda row: (row["price"] is None, row["price"] or 0, row["departure"], row["option_id"]),
     "Shortest journey": lambda row: (row["duration_minutes"], row["departure"], row["option_id"]),
 }
 ROUTE_IDEAS = (
@@ -37,22 +38,34 @@ def date_label(value: str) -> str:
     return f"{departure:%a}, {departure.day} {departure:%b %Y}"
 
 
-def run_search(intent: Intent) -> None:
-    payload = {"request": f"{intent.source} → {intent.destination}", "intent": intent.model_dump()}
+def run_search(intent: Intent | str) -> None:
+    payload = {"request": intent} if isinstance(intent, str) else {
+        "request": f"{intent.source} → {intent.destination}", "intent": intent.model_dump()
+    }
     config = {"configurable": {"thread_id": str(uuid4())}}
     graph = st.session_state.graph
-    with st.spinner("Finding sample tickets…"):
+    with st.spinner("Checking live inventory…"):
         st.session_state.result = graph.invoke(payload, config)
     st.session_state.thread = config
+
+
+def clear_results() -> None:
+    for field in ("result", "graph", "thread", "selected", "selected_return", "approved", "booking_warning",
+                  "clarify_source", "clarify_destination", "result_sort", "seats_only", "nonstop_only"):
+        st.session_state.pop(field, None)
+
+
+def change_transport() -> None:
+    st.session_state.origin = None
+    st.session_state.destination = None
+    clear_results()
 
 
 def start_search(
     origin: str, destination: str, departure: date, mode: Mode, return_date: date | None, cabin: Cabin,
 ) -> None:
-    for field in ("result", "thread", "selected", "selected_return", "approved", "booking_warning",
-                  "clarify_source", "clarify_destination", "result_sort", "seats_only", "nonstop_only"):
-        st.session_state.pop(field, None)
-    st.session_state.graph = build_graph(demo_extract)
+    clear_results()
+    st.session_state.graph = build_graph(demo_extract, live=True)
     run_search(Intent(
         source=origin.strip(), destination=destination.strip(),
         travel_date=departure.isoformat(), return_date=return_date.isoformat() if return_date else None,
@@ -70,7 +83,7 @@ def clarify_route(result: dict) -> None:
             if choices:
                 st.selectbox(label, choices, index=None, placeholder="", key=key)
             else:
-                st.selectbox(label, list(location_choices(intent["modes"][0])), index=None, placeholder="", key=key)
+                st.selectbox(label, list(location_choices((intent["modes"] or ["flight"])[0])), index=None, placeholder="", key=key)
                 if name := intent.get(field):
                     st.caption(f"Couldn't match “{name}”. Try adding a state or country.")
         st.form_submit_button("Use selected city", type="primary", on_click=continue_search)
@@ -83,14 +96,26 @@ def continue_search() -> None:
         for field in result["city_questions"]
     }
     if all(answers.values()):
-        choices = location_choices(result["intent"]["modes"][0])
+        choices = location_choices((result["intent"]["modes"] or ["flight"])[0])
         canonical = {field: choices.get(value, value) for field, value in answers.items()}
         run_search(Intent.model_validate({**result["intent"], **canonical}))
 
 
+def fare_label(price: float | None) -> str:
+    if price is None:
+        return "Fare not quoted"
+    return "₹" + f"{price:,.2f}".removesuffix(".00")
+
+
 def journey_card(row: dict, trip: dict, *, returning: bool = False) -> str:
     seats = row["available_seats"]
-    availability = "Sold out" if seats == 0 else f"{seats} sample {'seat' if seats == 1 else 'seats'}"
+    if seats is None:
+        availability = "Seat count not reported"
+    elif seats == 0:
+        availability = "Sold out"
+    else:
+        qualifier = "" if row.get("provider") else "sample "
+        availability = f"{seats} {qualifier}{'seat' if seats == 1 else 'seats'}"
     seat_style = "sold-out" if seats == 0 else "available"
     departure, arrival = journey_times(row, trip, returning=returning)
     offset = (arrival.date() - departure.date()).days
@@ -99,7 +124,8 @@ def journey_card(row: dict, trip: dict, *, returning: bool = False) -> str:
     if itinerary in {"Nonstop sample", "Sample nonstop"}:
         itinerary = "Nonstop"
     extra = f" · {itinerary}" if itinerary and itinerary != row["category"] else ""
-    service_details = escape(row["category"] + extra)
+    number = f"{row['service_number']} · " if row.get("service_number") else ""
+    service_details = escape(number + row["category"] + extra)
     return f"""
 <article class="journey-card" aria-label="{escape(row['operator'])} {escape(row['option_id'])}">
   <div class="journey-service">
@@ -119,7 +145,7 @@ def journey_card(row: dict, trip: dict, *, returning: bool = False) -> str:
     <span>{escape(row['destination'])}</span>
   </div>
   <div class="journey-fare">
-    <strong>₹{row['price']:,}</strong>
+    <strong>{fare_label(row["price"])}</strong>
     <span class="{seat_style}">{availability}</span>
   </div>
 </article>
@@ -148,23 +174,25 @@ def resume_booking(approved: bool) -> None:
 
 
 def booking_choice(label: str, rows: list[dict], key: str) -> None:
-    options = {row["option_id"]: row for row in rows if row["available_seats"] != 0}
+    options = {row["option_id"]: row for row in rows if bookable_option(row)}
     st.selectbox(
         label, list(options), index=None, key=key,
         format_func=lambda option: (
-            f"{options[option]['departure']} · {options[option]['operator']} · ₹{options[option]['price']:,}"
+            f"{options[option]['departure']} · {options[option]['operator']} · {fare_label(options[option]['price'])}"
         ),
     )
 
 
 def show_booking(result: dict, rows: list[dict], inbound: list[dict]) -> None:
     if result.get("__interrupt__"):
-        available = [row for row in rows if row["available_seats"] > 0]
+        trip = result["trip"]
+        rows = [row for row in rows if bookable_option(row) and within_booking_budget(row, None, trip)]
+        available = rows
         if not available:
             return
         if result["trip"].get("return_date") and not any(
-            fits_return(outbound, back, result["trip"])
-            for outbound in available for back in inbound if back["available_seats"] > 0
+            fits_return(outbound, back, trip) and within_booking_budget(outbound, back, trip)
+            for outbound in available for back in inbound if bookable_option(back)
         ):
             st.caption("Adjust the filters to choose a compatible outbound and return departure.")
             return
@@ -185,31 +213,55 @@ def show_booking(result: dict, rows: list[dict], inbound: list[dict]) -> None:
         if back := booking.get("return_option"):
             summary += f"  \nReturn · {back['operator']} · {date_label(booking['return_date'])} · {back['departure']} local"
         st.success(
-            f"**Simulated booking · {booking['reference']}**  \n{summary}  \nTotal · ₹{booking.get('total_price', row['price']):,}"
+            f"**Simulated booking · {booking['reference']}**  \n{summary}  \nTotal · {fare_label(booking.get('total_price', row['price']))}"
         )
 
 
 def show_leg(
-    rows: list[dict], trip: dict, mode: Mode, only_available: bool, *, returning: bool = False, nonstop: bool = False,
+    rows: list[dict], trip: dict, mode: str, only_available: bool, *, returning: bool = False, nonstop: bool = False,
 ) -> None:
     route = (trip["destination"], trip["source"]) if returning else (trip["source"], trip["destination"])
     day = trip["return_date"] if returning else trip["travel_date"]
+    live = bool(rows and rows[0].get("provider"))
     count = len(rows)
-    available = sum(row["available_seats"] > 0 for row in rows)
+    available = sum((row["available_seats"] or 0) > 0 for row in rows)
+    kind = "services" if mode == "mixed" else MODES[mode].lower()
     st.subheader(" → ".join(route))
     st.caption(
-        f"{date_label(day)} · {count} sample {mode if count == 1 else MODES[mode].lower()}"
+        f"{date_label(day) if day else "Date flexible"} · {count} {'' if live else 'sample '}{kind}"
         + (f" · {available} with seats" if count else "")
     )
     if not rows:
-        st.info(f"No {'nonstop ' if nonstop else ''}sample {MODES[mode].lower()} for this route and date.")
+        st.info(f"No {'nonstop ' if nonstop else ''}{kind} returned for this route and date.")
         return
-    visible = [row for row in rows if not only_available or row["available_seats"] > 0]
+    visible = [row for row in rows if not only_available or (row["available_seats"] or 0) > 0]
     if visible:
         cards = "".join(journey_card(row, trip, returning=returning) for row in visible)
         st.html(f'<div class="journey-list">{cards}</div>')
     else:
         st.info("All sample departures are sold out. Turn off the seats filter to view the schedule.")
+
+
+def show_train_quote(rows: list[dict], key: str) -> None:
+    if not rows:
+        return
+    choices = {row["option_id"]: row for row in rows}
+    with st.form(f"train_quote_{key}"):
+        st.markdown("**Check train fare and seats**")
+        row = st.selectbox(
+            "Train departure", list(choices), index=None,
+            format_func=lambda code: f"{choices[code]['departure']} · {choices[code]['service_number']} · {choices[code]['operator']}",
+        )
+        category = st.selectbox("Train class", list(RAIL_CLASSES), format_func=RAIL_CLASSES.__getitem__)
+        inspect = st.form_submit_button("Check fare and seats")
+    if inspect and row:
+        try:
+            quote = train_quote(choices[row], category)
+        except LiveInventoryError as exc:
+            st.info(str(exc))
+        else:
+            st.write(f"**{fare_label(quote['price'])}** · {quote['status'] or 'Seat status not reported'}")
+            st.caption("RailRadar reservation data is advisory. This check does not reserve a seat.")
 
 
 def show_results(result: dict) -> None:
@@ -218,20 +270,49 @@ def show_results(result: dict) -> None:
         return
     if result.get("error"):
         st.error(result["error"])
+    if result.get("transport_choices") or result.get("needs_date"):
+        intent = Intent.model_validate(result["intent"])
+        with st.form("complete_trip"):
+            modes = st.multiselect("Transport", result.get("transport_choices", intent.modes),
+                                   default=intent.modes, format_func=MODES.__getitem__)
+            departure = st.date_input("Trip departure", value=None, min_value=today_ist())
+            if st.form_submit_button("Continue") and modes:
+                updated = {"modes": modes}
+                if departure:
+                    updated["travel_date"] = departure.isoformat()
+                run_search(intent.model_copy(update=updated))
+                st.rerun()
     if "ranked" not in result:
         return
+    if messages := result.get("inventory_errors"):
+        for message in messages:
+            st.info(message)
+        if not (result.get("ranked") or result.get("return_options")):
+            return
+    live = result.get("live", False)
 
     trip = result["trip"]
-    mode = trip["modes"][0]
+    explanation = result.get("explanation") or result.get("recommendation", {}).get("explanation")
+    if explanation:
+        st.success(explanation)
+    modes = trip["modes"]
+    mode = modes[0] if len(modes) == 1 else "mixed"
     rows, inbound = result["ranked"], result.get("return_options", [])
     if rows or inbound:
         order_col, availability_col, nonstop_col = st.columns([1.2, 1, 1], vertical_alignment="bottom")
         order = order_col.selectbox("Sort departures", list(SORT), key="result_sort")
-        only_available = availability_col.toggle("Seats available only", key="seats_only")
+        show_seat_filter = any(row["available_seats"] is not None for row in rows + inbound)
+        only_available = show_seat_filter and availability_col.toggle("Seats available only", key="seats_only")
         nonstop = mode == "flight" and nonstop_col.toggle("Nonstop only", key="nonstop_only")
         rows = sorted(rows, key=SORT[order])
         inbound = sorted(inbound, key=SORT[order])
-        st.caption("Sample schedule · Local times · Simulated fares and seats")
+        if live:
+            checked = datetime.fromisoformat(result["checked_at"])
+            st.caption(f"{', '.join(sorted({row['provider'] for row in rows + inbound}))} · Checked {checked:%H:%M} UTC · Local departure and arrival times")
+            if mode == "flight" and trip["return_date"]:
+                st.caption("Outbound and return prices are separate one-way quotes.")
+        else:
+            st.caption("Sample schedule · Local times · Simulated fares and seats")
     else:
         only_available = nonstop = False
     shown = [row for row in rows if not nonstop or "nonstop" in (row["itinerary"] or "").lower()]
@@ -240,17 +321,37 @@ def show_results(result: dict) -> None:
         out_tab, back_tab = st.tabs(["Outbound", "Return"])
         with out_tab:
             show_leg(shown, trip, mode, only_available, nonstop=nonstop)
+            if live and "train" in modes:
+                show_train_quote([row for row in shown if row["mode"] == "train"], "outbound")
         with back_tab:
             show_leg(shown_return, trip, mode, only_available, returning=True, nonstop=nonstop)
-        if rows and inbound and not (result.get("__interrupt__") or result.get("booking") or result.get("error")):
+            if live and "train" in modes:
+                show_train_quote([row for row in shown_return if row["mode"] == "train"], "return")
+        if (not live or mode == "flight") and rows and inbound and not (result.get("__interrupt__") or result.get("booking") or result.get("error")):
             st.caption("Try different dates if these departures do not form a bookable round trip.")
     else:
         show_leg(shown, trip, mode, only_available, nonstop=nonstop)
+        if live and "train" in modes:
+            show_train_quote([row for row in shown if row["mode"] == "train"], "outbound")
     show_booking(result, shown, shown_return)
+
+
+def show_trace(result: dict) -> None:
+    if not result.get("trace"):
+        return
+    with st.expander("Agent execution"):
+        for entry in result["trace"]:
+            st.write(f"**{entry['agent']} · {entry['status']}**")
+            st.text(entry["detail"])
+        if result.get("__interrupt__"):
+            st.write("**Booking · Waiting for human approval**")
 
 
 def main() -> None:
     st.set_page_config(page_title="Raahi · Ticket search", page_icon="✈️", layout="wide")
+    if not st.session_state.get("live_ui"):
+        clear_results()
+        st.session_state.live_ui = True
     st.html(STYLE)
     st.html("""
 <header class="brand">
@@ -259,21 +360,32 @@ def main() -> None:
     <p class="tagline">Many agents. One journey.</p>
 </header>
 """)
+    st.segmented_control("Search type", ["Standard search", "AI-assisted"], default="Standard search",
+                         required=True, key="search_type", on_change=clear_results)
+    if st.session_state.search_type == "AI-assisted":
+        with st.form("assistant"):
+            request = st.text_area("Describe your trip", max_chars=1200)
+            inventory = st.radio("Inventory", ["Live", "Sample"], horizontal=True)
+            submitted = st.form_submit_button("Ask Raahi", type="primary")
+        if submitted:
+            clear_results()
+            if key := gemini_key():
+                extract, choose = gemini_functions(key)
+                st.session_state.graph = build_graph(extract, choose, live=inventory == "Live")
+                run_search(request)
+            else:
+                st.info("Set GEMINI_API_KEY in the local .env file to enable AI-assisted search.")
+        if "result" in st.session_state:
+            show_results(st.session_state.result)
+            show_trace(st.session_state.result)
+        return
     with st.container(border=True, key="search_panel"):
         mode = st.segmented_control(
             "Travel mode", list(MODES), default="flight", required=True,
             format_func=MODES.__getitem__, key="travel_mode", label_visibility="collapsed",
+            on_change=change_transport,
         )
         locations = location_choices(mode)
-        previous_mode = st.session_state.get("previous_mode")
-        if previous_mode and previous_mode != mode:
-            old_choices = location_choices(previous_mode)
-            labels = {value: label for label, value in locations.items()}
-            for field in ("origin", "destination"):
-                previous = old_choices.get(st.session_state.get(field))
-                if previous:
-                    st.session_state[field] = labels.get(previous)
-        st.session_state.previous_mode = mode
         with st.form("ticket_search", border=False):
             origin_col, destination_col, date_col, return_col = st.columns([1.25, 1.25, 0.9, 0.9])
             origin = origin_col.selectbox("From", list(locations), index=None, placeholder="", key="origin")
@@ -303,6 +415,7 @@ def main() -> None:
             st.warning("Enter both cities and a departure date.")
     if "result" in st.session_state:
         show_results(st.session_state.result)
+        show_trace(st.session_state.result)
 
 
 if __name__ == "__main__":

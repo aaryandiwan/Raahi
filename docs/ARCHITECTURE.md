@@ -1,10 +1,16 @@
 # Raahi architecture
 
+**Standard search** sends structured fields to LangGraph and queries configured live providers. **AI-assisted** sends a natural-language request to Gemini for structured intent, then uses the same graph. Choose **Sample** for simulated inventory or **Live** for provider results. Configure `GEMINI_API_KEY` in the local `.env` for AI-assisted search. Live flight and Indian rail searches use `SERPAPI_API_KEY` and `RAILRADAR_API_KEY`. Live bus inventory is currently unavailable.
+
+Python validates routes and dispatches deterministic workers with LangChain `tool.invoke`. Gemini can recommend an existing eligible ID from retrieved results. Python validates that ID, applies budget constraints, and writes the explanation from retrieved facts. The Agent execution panel shows actual node events. LangGraph pauses simulated booking with `interrupt()` and resumes the same thread with `Command(resume=...)` after explicit approval. Model-selected tool calls are deferred.
+
 Raahi's ticket form supplies a structured intent and the selected transport mode to the graph. The graph also supports a provider-backed language entry point. Python applies route validation, budget constraints, and booking approval. The graph makes each stage observable, while local fixtures and a lightweight checkpointer keep setup reproducible.
 
 ```mermaid
 flowchart TD
-    START([START]) --> supervisor
+    standard[Standard search] --> START([START])
+    ai[AI-assisted request] --> START
+    START --> supervisor[Supervisor validates intent and invokes Gemini extraction for AI requests]
     supervisor -->|needs city, transport, or flight date| question[Show follow-up]
     question -->|saved intent plus answer| supervisor
     supervisor -->|validation or provider failure| END([END])
@@ -14,7 +20,7 @@ flowchart TD
     flight --> comparison
     train --> comparison
     bus --> comparison
-    comparison -->|no sample fares| END
+    comparison -->|no eligible fares| END
     comparison -->|ranked choices| booking
     booking --> pause[interrupt: selection and approval]
     pause --> command[Same thread: Command resume]
@@ -38,7 +44,7 @@ flowchart TD
 
 `gemini_functions` wraps `ChatGoogleGenerativeAI` with Pydantic schemas for intent and shortlist selection. The supervisor accepts a natural-language request and Python validates the returned values. If a city is missing, the graph stops and Streamlit asks for the missing field. The next search uses the saved intent with the city answer and preserves the original filters. Route tools are called by graph workers through `tool.invoke`, so Gemini does not generate search arguments directly or execute those tools. `demo_extract` supports short routes, destination-first wording, common date formats and relative dates, INR budgets, mode keywords, and a limited ranking vocabulary. A flight search requires a departure date before dispatch. For country-level requests such as Italy the supervisor asks the user to choose a city.
 
-A cheapest or fastest request uses the matching metric, with a deterministic tie break. For balanced requests the default score is fare divided by the minimum fare plus duration divided by the minimum duration. Lower is better. The shortlist includes this balanced candidate, the lowest fare, and the shortest journey. Gemini can return one listed ID. If it fails or returns an unknown ID, the graph keeps the deterministic choice. Explanations use catalog facts and observed differences. The comparison state records the cheapest eligible fare. The public interface shows scheduled sample services in departure order by default. The user can change the order, filter for seats, and restrict flight results to nonstop services. Agent trace events remain in the graph state. Only options with simulated seats enter the ranking or booking interrupt.
+A cheapest or fastest request uses the matching metric, with a deterministic tie break. For balanced requests the default score is fare divided by the minimum fare plus duration divided by the minimum duration. Lower is better. The shortlist includes this balanced candidate, the lowest fare, and the shortest journey. Gemini can return one listed ID. If it fails or returns an unknown ID, the graph keeps the deterministic choice. Explanations use catalog facts and observed differences. The comparison state records the cheapest eligible fare. The interface shows provider or sample services in departure order by default. The user can change the order, filter for seats, and restrict flight results to nonstop services. Agent trace events remain in the graph state. Only options with simulated seats enter the ranking or booking interrupt.
 
 ## Approval and failures
 

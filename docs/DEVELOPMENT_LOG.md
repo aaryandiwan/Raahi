@@ -67,3 +67,9 @@
 - Added optional return dates for all three modes and Economy, Premium economy, and Business sample cabins for flights. One booking approval includes both selected legs when a return is requested. It rejects a return departure before the outbound arrival.
 - Added local departure and arrival times, arrival day offsets, class and connection labels, fare, and simulated availability. The location index now retains GeoNames IANA timezones, with tzdata available for Windows.
 - Dependency validation reported no broken packages. All 81 tests passed. Chrome verified blank dropdowns, matching DEL and BLR, a Business-class round trip, train station-code search, bus city search, and the compact layout at 390 pixels. Updated the README screenshot from the actual flight results.
+
+### AI-assisted search and execution trace
+
+**Standard search** sends structured fields to LangGraph and queries configured live providers. **AI-assisted** sends a natural-language request to Gemini for structured intent, then uses the same graph. Choose **Sample** for simulated inventory or **Live** for provider results. Configure `GEMINI_API_KEY` in the local `.env` for AI-assisted search. Live flight and Indian rail searches use `SERPAPI_API_KEY` and `RAILRADAR_API_KEY`. Live bus inventory is currently unavailable.
+
+Python validates routes and dispatches deterministic workers with LangChain `tool.invoke`. Gemini can recommend an existing eligible ID from retrieved results. Python validates that ID, applies budget constraints, and writes the explanation from retrieved facts. The Agent execution panel shows actual node events. LangGraph pauses simulated booking with `interrupt()` and resumes the same thread with `Command(resume=...)` after explicit approval. Model-selected tool calls are deferred.

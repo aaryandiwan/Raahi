@@ -13,6 +13,8 @@ def city_timezone(label: str) -> ZoneInfo:
 
 
 def journey_times(row: dict, trip: dict, *, returning: bool = False) -> tuple[datetime, datetime]:
+    if row.get("departure_at") and row.get("arrival_at"):
+        return datetime.fromisoformat(row["departure_at"]), datetime.fromisoformat(row["arrival_at"])
     first, last = ("destination_label", "source_label") if returning else ("source_label", "destination_label")
     departure = datetime.combine(
         date.fromisoformat(row["service_date"]), time.fromisoformat(row["departure"]),

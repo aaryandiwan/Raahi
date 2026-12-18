@@ -3,15 +3,18 @@
 
 *Many agents. One journey.*
 
-Raahi is a one-way and round-trip travel search demo. Choose Flights, Trains, or Buses, then select locations and travel dates to compare simulated services.
+**Standard search** sends structured fields to LangGraph and queries configured live providers. **AI-assisted** sends a natural-language request to Gemini for structured intent, then uses the same graph. Choose **Sample** for simulated inventory or **Live** for provider results. Configure `GEMINI_API_KEY` in the local `.env` for AI-assisted search. Live flight and Indian rail searches use `SERPAPI_API_KEY` and `RAILRADAR_API_KEY`. Live bus inventory is currently unavailable.
 
-Raahi uses **simulated schedules, fares, and seat counts**. The selected agent finds sample services for the requested date. The results show local departure and arrival times, including day changes, fares, classes, journey times, connections, and simulated seat availability. The results and simulated booking flow stay inside the app.
+Python validates routes and dispatches deterministic workers with LangChain `tool.invoke`. Gemini can recommend an existing eligible ID from retrieved results. Python validates that ID, applies budget constraints, and writes the explanation from retrieved facts. The Agent execution panel shows actual node events. LangGraph pauses simulated booking with `interrupt()` and resumes the same thread with `Command(resume=...)` after explicit approval. Model-selected tool calls are deferred.
+
+Raahi compares one-way and round-trip departures in the app, with local times, fares and availability when the provider supplies them. Sample schedules, fares, and seat counts are simulated.
 
 ### How it works
 
 ```mermaid
 flowchart LR
-    A[Streamlit request] --> S[Gemini supervisor or offline parser]
+    A[Standard search] --> S[Supervisor validates structured intent]
+    G[AI-assisted request] --> E[Gemini structured extraction] --> S
     S -->|Missing city, mode, or flight date| Q[Ask a follow-up]
     Q -->|Use saved trip details| S
     S -->|Selected modes| F[Flight search]
@@ -20,8 +23,8 @@ flowchart LR
     F --> C[Compare affordable results]
     T --> C
     B --> C
-    C --> L[Show sample tickets in Raahi]
-    C -->|Sample fares| H[Booking interrupt]
+    C --> L[Show provider or sample results and trace]
+    C -->|Eligible fares| H[Booking interrupt]
     H -->|Select and approve| R[Simulated reference]
     H -->|Decline| X[End]
 ```
@@ -43,7 +46,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m streamlit run app.py
 ```
 
-The ticket form runs locally without credentials. It passes structured fields directly into the graph. The separate Gemini adapter remains available for graph-level natural-language exercises and comparisons. The public search form uses structured input and runs without an LLM.
+The standard form runs without Gemini credentials. Live results require credentials for the selected travel provider.
 
 Choose **Flights**, **Trains**, or **Buses**. Open the blank **From** and **To** dropdowns or type to filter them by location. Flight searches accept airport codes such as `DEL` and `BLR`. Train searches display common station codes such as `NDLS` and `PNBE`, and bus searches use city names. A country choice prompts you to choose a city. Select a departure date and an optional return date. Flights also let you choose Economy, Premium economy, or Business. Results stay in the app and can be sorted by departure, fare, or journey time. Flight searches can also show only nonstop options.
 
@@ -91,4 +94,4 @@ docs/                     Architecture, development journal, interview guide
 
 ### Limitations and next steps
 
-City matching is limited to the bundled index. Transport suggestions use geography and distance and do not verify service. Airline names on curated routes provide realistic examples. Departure times, fares, and seat counts are simulated and do not represent live airline inventory. An airport code resolves to its served city. Train and bus coverage is limited to the regional sample rules and named corridors. The route snapshot contains airport pairs and distances. It cannot establish which flight runs on a selected date or which seats are available. Live inventory would require an authorized travel data provider. Searches and simulated bookings are scoped to the active session.
+City matching is limited to the bundled index. Transport suggestions use geography and distance and do not verify service. Airline names on curated routes provide realistic examples. Sample departure times, fares, and seat counts are simulated. An airport code resolves to its served city. Train and bus coverage is limited to the regional sample rules and named corridors. The route snapshot contains airport pairs and distances. It cannot establish which flight runs on a selected date or which seats are available. Live coverage depends on the configured providers. Rail fares and availability require a separate class quote. Searches and simulated bookings are scoped to the active session.

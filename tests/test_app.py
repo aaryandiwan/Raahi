@@ -1,11 +1,21 @@
 from datetime import timedelta
 import re
 
+import pytest
+
 from streamlit.testing.v1 import AppTest
 
 from raahi.locations import find_places, location_choices
 from raahi.models import today_ist
 from raahi.travel_tools import search_flights
+from raahi import workflow
+
+
+@pytest.fixture(autouse=True)
+def offline_regression_graph(monkeypatch):
+    """Exercise the demo-only presentation without replacing the public default."""
+    build = workflow.build_graph
+    monkeypatch.setattr(workflow, "build_graph", lambda extract, choose=None, **kwargs: build(extract, choose))
 
 
 def widget(app, label):
@@ -59,7 +69,7 @@ def test_search_shows_every_dated_sample_flight_in_departure_order():
     find_tickets(app, "PAT", "LHR", departure)
     assert not app.exception
     assert not app.radio
-    assert not app.expander
+    assert [panel.label for panel in app.expander] == ["Agent execution"]
     assert any(item.value == "Patna → London" for item in app.subheader)
     html = journey_list(app)
     expected = search_flights.invoke({"source": "Patna", "destination": "London", "travel_date": departure.isoformat()})
@@ -109,7 +119,7 @@ def test_switch_transport_and_filter_sample_tickets():
     widget(app, "Confirm simulation").click().run()
     assert not app.exception
     assert any("RAAHI-" in item.value for item in app.success)
-    assert not app.expander
+    assert [panel.label for panel in app.expander] == ["Agent execution"]
 
 def test_round_trip_cabin_sorts_and_approves_both_directions():
     app = AppTest.from_file("app.py", default_timeout=20).run()
@@ -139,3 +149,41 @@ def test_train_dropdown_offers_station_abbreviations():
     assert any("PNBE" in label for label in app.selectbox(key="origin").options)
     assert any("NDLS" in label for label in app.selectbox(key="destination").options)
     assert not any(widget.key == "cabin" for widget in app.selectbox)
+
+def test_switching_modes_clears_both_endpoints_and_previous_results():
+    app = AppTest.from_file("app.py", default_timeout=20).run()
+    departure = today_ist() + timedelta(days=7)
+    for current, following in [("flight", "train"), ("train", "bus"), ("bus", "flight")]:
+        find_tickets(app, "Bengaluru", "Chennai", departure, mode=current)
+        assert app.selectbox(key="origin").value
+        assert app.selectbox(key="destination").value
+        app.button_group(key="travel_mode").set_value(following).run()
+        assert not app.exception
+        assert app.selectbox(key="origin").value is None
+        assert app.selectbox(key="destination").value is None
+        assert "result" not in app.session_state
+
+def test_ai_form_invokes_extractor_and_routes_workers(monkeypatch):
+    from raahi import providers
+    from raahi.models import Intent
+
+    requests = []
+
+    def extract(request):
+        requests.append(request)
+        return Intent(source="Patna", destination="Delhi", modes=["flight", "train"],
+                      travel_date=(today_ist() + timedelta(days=7)).isoformat())
+
+    monkeypatch.setattr(providers, "gemini_key", lambda: "test-key")
+    monkeypatch.setattr(providers, "gemini_functions", lambda _: (extract, None))
+    app = AppTest.from_file("app.py").run()
+    app.button_group(key="search_type").set_value("AI-assisted").run()
+    app.text_area[0].set_value("Compare flights and trains from Patna to Delhi")
+    app.radio[0].set_value("Sample")
+    widget(app, "Ask Raahi").click().run()
+    assert not app.exception
+    assert requests == ["Compare flights and trains from Patna to Delhi"]
+    result = app.session_state.result
+    assert {entry["agent"] for entry in result["trace"]} == {"Supervisor", "Flight", "Train", "Comparison"}
+    assert result["__interrupt__"]
+    assert not result.get("booking")
