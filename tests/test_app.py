@@ -69,7 +69,7 @@ def test_search_shows_every_dated_sample_flight_in_departure_order():
     find_tickets(app, "PAT", "LHR", departure)
     assert not app.exception
     assert not app.radio
-    assert [panel.label for panel in app.expander] == ["Agent execution"]
+    assert not app.expander
     assert any(item.value == "Patna → London" for item in app.subheader)
     html = journey_list(app)
     expected = search_flights.invoke({"source": "Patna", "destination": "London", "travel_date": departure.isoformat()})
@@ -121,7 +121,7 @@ def test_switch_transport_and_filter_sample_tickets():
     widget(app, "Confirm simulation").click().run()
     assert not app.exception
     assert any("RAAHI-" in item.value for item in app.success)
-    assert [panel.label for panel in app.expander] == ["Agent execution"]
+    assert not app.expander
 
 def test_round_trip_cabin_sorts_and_approves_both_directions():
     app = AppTest.from_file("app.py", default_timeout=20).run()
@@ -300,7 +300,7 @@ def test_general_entry_clears_previous_results_trace_and_pending_booking():
     widget(app, "Plan for Jaipur").click().run()
     find_tickets(app, "Delhi", "Jaipur", today_ist() + timedelta(days=7), mode="train")
     assert app.session_state.result["__interrupt__"]
-    assert any(panel.label == "Agent execution" for panel in app.expander)
+    assert not app.expander
     app.checkbox(key="approved").check().run()
     widget(app, "Back to Raahi home").click().run()
     widget(app, "Plan my journey").click().run()
