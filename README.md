@@ -129,3 +129,9 @@ City matching is limited to the bundled index. Transport suggestions use geograp
 ### Destination carousel and navigation
 
 The discovery track includes Manali, Goa, Jaipur, Kerala, Udaipur, Varanasi, Kashmir, and Japan. Native overflow and scroll snapping support touch and trackpad scrolling, with lightweight arrow, keyboard, and mouse-drag handlers. The planner uses one stable page replacement container to prevent retained homepage content during navigation. Japan and Kashmir require a supported arrival city. Browsing does not submit a search. Four added Commons photos are resized locally, with source and license links in Photography credits.
+
+### Demonstrating the agent workflow
+
+Use AI-assisted search with Sample inventory and a request such as "Compare flights and trains from Patna to Delhi on 25 December 2026 under 9000 INR." The Supervisor validates the extracted intent, requested workers invoke tools, and reducers combine the results before comparison. The recommendation is tied to a retrieved option ID. The expanded Behind your journey panel derives all six roles from the current trace and checkpoint. Unexecuted nodes appear as Skipped. A pending interrupt appears as Awaiting approval. No model reasoning text is shown.
+
+Without a Gemini key, Sample search explicitly uses the deterministic parser. Configured Gemini extraction failures remain visible and stop dispatch. Recommendation failures retain the validated deterministic choice. Workers remain programmatic tool invocations. Checkpoints are in memory, and references represent simulated bookings. No real reservation or payment occurs. Provider failures and missing fares can limit comparison.

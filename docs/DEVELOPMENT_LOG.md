@@ -112,3 +112,9 @@ The discovery track includes Manali, Goa, Jaipur, Kerala, Udaipur, Varanasi, Kas
 ### Navigation and image attribution
 
 Moved detailed photo attribution to docs/IMAGE_CREDITS.md with an accessible footer link. Explore now scrolls without setting a URL fragment. Planner clicks clear any legacy fragment and reset the main scroll position, while the page slot is explicitly cleared when the view changes. The carousel retains its scrolling handlers and native destination buttons.
+
+### Demonstrating the agent workflow
+
+Use AI-assisted search with Sample inventory and a request such as "Compare flights and trains from Patna to Delhi on 25 December 2026 under 9000 INR." The Supervisor validates the extracted intent, requested workers invoke tools, and reducers combine the results before comparison. The recommendation is tied to a retrieved option ID. The expanded Behind your journey panel derives all six roles from the current trace and checkpoint. Unexecuted nodes appear as Skipped. A pending interrupt appears as Awaiting approval. No model reasoning text is shown.
+
+Without a Gemini key, Sample search explicitly uses the deterministic parser. Configured Gemini extraction failures remain visible and stop dispatch. Recommendation failures retain the validated deterministic choice. Workers remain programmatic tool invocations. Checkpoints are in memory, and references represent simulated bookings. No real reservation or payment occurs. Provider failures and missing fares can limit comparison.

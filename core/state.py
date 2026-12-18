@@ -26,6 +26,8 @@ class State(TypedDict, total=False):
     checked_at: str
     inventory_errors: Annotated[list[str], add]
     ranked: list[dict]
+    recommendation_method: str
+    explanation: str
     recommendation: dict
     cheapest_flight: dict
     booking: dict

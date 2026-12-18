@@ -15,7 +15,10 @@ def compare_live(state: State, choose: Choose | None = None) -> dict:
                   and (trip.budget is None or row["price"] <= trip.budget)]
     status = "Completed"
     explanation = ""
-    best = next(iter(candidates), {})
+    best = min(candidates, key=lambda row: (
+        row["duration_minutes"] if trip.priority == "fastest" else row["price"],
+        row["price"], row["option_id"],
+    ), default={})
     if choose is not None and candidates:
         cheapest = min(candidates, key=lambda row: row["price"])
         fastest = min(candidates, key=lambda row: row["duration_minutes"])
@@ -42,6 +45,10 @@ def compare_live(state: State, choose: Choose | None = None) -> dict:
                        f"Quoted fare INR {best['price']:,.2f}, duration {best['duration_minutes']} minutes. "
                        f"Lowest eligible fare INR {cheapest['price']:,.2f}, "
                        f"shortest eligible journey {fastest['duration_minutes']} minutes.")
+    if best and not explanation:
+        explanation = (f"Deterministic comparison selected {best['operator']} from eligible retrieved prices "
+                       f"using {trip.priority} priority. Fare INR {best['price']:,.2f}, "
+                       f"duration {best['duration_minutes']} minutes.")
     if explanation and any(row["price"] is None for row in rows):
         explanation += " Some departures had no reported fare."
     detail = f"Compared {len(rows)} outbound results, with {len(candidates)} eligible priced options."
@@ -51,6 +58,8 @@ def compare_live(state: State, choose: Choose | None = None) -> dict:
     return {
         "live": True, "checked_at": datetime.now(timezone.utc).isoformat(),
         "ranked": rows, "recommendation": best, "explanation": explanation,
+        "recommendation_method": "Gemini shortlist selection" if status == "Gemini selection validated"
+                                 else "Deterministic comparison" + (" - Gemini fallback" if status == "Fallback" else ""),
         "trace": [event("Comparison", status, detail)],
     }
 

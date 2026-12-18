@@ -16,6 +16,7 @@ from core.locations import location_choices
 from core.models import CABINS, Cabin, Intent, Mode, today_ist
 from core.providers import demo_extract, gemini_functions, gemini_key
 from core.workflow import build_graph
+from core.execution import execution_rows
 from homepage import show_homepage
 from planner_ui import planner_header
 
@@ -223,6 +224,7 @@ def show_booking(result: dict, rows: list[dict], inbound: list[dict]) -> None:
             st.caption("Adjust the filters to choose a compatible outbound and return departure.")
             return
         st.subheader("Simulate a booking")
+        st.caption("Simulated booking — demonstration only.")
         with st.form("booking"):
             booking_choice("Outbound departure" if result["trip"].get("return_date") else "Departure", rows, "selected")
             if result["trip"].get("return_date"):
@@ -333,6 +335,13 @@ def show_results(result: dict) -> None:
 
     trip = result["trip"]
     explanation = result.get("explanation") or result.get("recommendation", {}).get("explanation")
+    recommended = result.get("recommendation", {})
+    option = next((row for row in result.get("ranked", []) if row["option_id"] == recommended.get("option_id")), None)
+    if option:
+        st.subheader("Raahi recommends")
+        st.write(f"**{MODES[option['mode']]} | {option['operator']} | {fare_label(option['price'])}**")
+        st.caption(f"{option['departure']} departure | {duration(option['duration_minutes'])} | {option.get('provider') or 'Sample travel data - demonstration mode'}")
+        st.caption(recommended.get("method", result.get("recommendation_method", "Deterministic comparison")))
     if explanation:
         st.success(explanation)
     modes = trip["modes"]
@@ -379,12 +388,13 @@ def show_results(result: dict) -> None:
 def show_trace(result: dict) -> None:
     if not result.get("trace"):
         return
-    with st.expander("Agent execution"):
-        for entry in result["trace"]:
-            st.write(f"**{entry['agent']} · {entry['status']}**")
-            st.text(entry["detail"])
-        if result.get("__interrupt__"):
-            st.write("**Booking · Waiting for human approval**")
+    st.subheader("Behind your journey")
+    st.caption("See how Raahi's agents work together to plan your trip.")
+    with st.expander("Agent execution", expanded=True):
+        for row in execution_rows(result):
+            st.write(f"**{row['agent']} Agent | {row['status']}**")
+            st.caption(row["responsibility"])
+            st.text(row["detail"])
 
 
 def apply_discovery() -> None:
@@ -469,6 +479,10 @@ def render_page() -> None:
             if key := gemini_key():
                 extract, choose = gemini_functions(key)
                 st.session_state.graph = build_graph(extract, choose, live=inventory == "Live")
+                run_search(f"{request}\nDestination: {location_choices('flight')[arrival]}." if arrival else request)
+            elif inventory == "Sample":
+                st.info("AI assistance unavailable. Deterministic request parsing is active.")
+                st.session_state.graph = build_graph(demo_extract)
                 run_search(f"{request}\nDestination: {location_choices('flight')[arrival]}." if arrival else request)
             else:
                 st.info("Set GEMINI_API_KEY in the local .env file to enable AI-assisted search.")
