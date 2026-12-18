@@ -1,0 +1,134 @@
+[
+  {
+    "option_id": "F11",
+    "mode": "flight",
+    "operator": "Aster Air",
+    "source": "Delhi",
+    "destination": "Mumbai",
+    "departure": "09:10",
+    "duration_minutes": 130,
+    "price": 4600,
+    "category": "Economy"
+  },
+  {
+    "option_id": "F12",
+    "mode": "flight",
+    "operator": "Meridian Skies",
+    "source": "Delhi",
+    "destination": "Mumbai",
+    "departure": "18:40",
+    "duration_minutes": 140,
+    "price": 5250,
+    "category": "Economy"
+  },
+  {
+    "option_id": "F21",
+    "mode": "flight",
+    "operator": "Aster Air",
+    "source": "Delhi",
+    "destination": "Bengaluru",
+    "departure": "09:10",
+    "duration_minutes": 165,
+    "price": 5400,
+    "category": "Economy"
+  },
+  {
+    "option_id": "F22",
+    "mode": "flight",
+    "operator": "Meridian Skies",
+    "source": "Delhi",
+    "destination": "Bengaluru",
+    "departure": "18:40",
+    "duration_minutes": 170,
+    "price": 6100,
+    "category": "Economy"
+  },
+  {
+    "option_id": "F31",
+    "mode": "flight",
+    "operator": "Aster Air",
+    "source": "Delhi",
+    "destination": "Hyderabad",
+    "departure": "09:10",
+    "duration_minutes": 145,
+    "price": 4350,
+    "category": "Economy"
+  },
+  {
+    "option_id": "F32",
+    "mode": "flight",
+    "operator": "Meridian Skies",
+    "source": "Delhi",
+    "destination": "Hyderabad",
+    "departure": "18:40",
+    "duration_minutes": 150,
+    "price": 5500,
+    "category": "Economy"
+  },
+  {
+    "option_id": "F41",
+    "mode": "flight",
+    "operator": "Aster Air",
+    "source": "Delhi",
+    "destination": "Kolkata",
+    "departure": "09:10",
+    "duration_minutes": 130,
+    "price": 4100,
+    "category": "Economy"
+  },
+  {
+    "option_id": "F42",
+    "mode": "flight",
+    "operator": "Meridian Skies",
+    "source": "Delhi",
+    "destination": "Kolkata",
+    "departure": "18:40",
+    "duration_minutes": 138,
+    "price": 5200,
+    "category": "Economy"
+  },
+  {
+    "option_id": "F51",
+    "mode": "flight",
+    "operator": "Aster Air",
+    "source": "Delhi",
+    "destination": "Patna",
+    "departure": "09:10",
+    "duration_minutes": 105,
+    "price": 3900,
+    "category": "Economy"
+  },
+  {
+    "option_id": "F52",
+    "mode": "flight",
+    "operator": "Meridian Skies",
+    "source": "Delhi",
+    "destination": "Patna",
+    "departure": "18:40",
+    "duration_minutes": 112,
+    "price": 4700,
+    "category": "Economy"
+  },
+  {
+    "option_id": "F61",
+    "mode": "flight",
+    "operator": "Aster Air",
+    "source": "Mumbai",
+    "destination": "Bengaluru",
+    "departure": "09:10",
+    "duration_minutes": 105,
+    "price": 3450,
+    "category": "Economy"
+  },
+  {
+    "option_id": "F62",
+    "mode": "flight",
+    "operator": "Meridian Skies",
+    "source": "Mumbai",
+    "destination": "Bengaluru",
+    "departure": "18:40",
+    "duration_minutes": 115,
+    "price": 4200,
+    "category": "Economy"
+  }
+]

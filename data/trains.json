@@ -1,0 +1,134 @@
+[
+  {
+    "option_id": "T11",
+    "mode": "train",
+    "operator": "Northern Express",
+    "source": "Delhi",
+    "destination": "Mumbai",
+    "departure": "16:25",
+    "duration_minutes": 950,
+    "price": 2100,
+    "category": "AC 3-tier"
+  },
+  {
+    "option_id": "T12",
+    "mode": "train",
+    "operator": "Intercity Rail",
+    "source": "Delhi",
+    "destination": "Mumbai",
+    "departure": "07:15",
+    "duration_minutes": 1260,
+    "price": 950,
+    "category": "Sleeper"
+  },
+  {
+    "option_id": "T21",
+    "mode": "train",
+    "operator": "Northern Express",
+    "source": "Delhi",
+    "destination": "Bengaluru",
+    "departure": "16:25",
+    "duration_minutes": 1940,
+    "price": 2750,
+    "category": "AC 3-tier"
+  },
+  {
+    "option_id": "T22",
+    "mode": "train",
+    "operator": "Intercity Rail",
+    "source": "Delhi",
+    "destination": "Bengaluru",
+    "departure": "07:15",
+    "duration_minutes": 2190,
+    "price": 1280,
+    "category": "Sleeper"
+  },
+  {
+    "option_id": "T31",
+    "mode": "train",
+    "operator": "Northern Express",
+    "source": "Delhi",
+    "destination": "Hyderabad",
+    "departure": "16:25",
+    "duration_minutes": 1540,
+    "price": 2400,
+    "category": "AC 3-tier"
+  },
+  {
+    "option_id": "T32",
+    "mode": "train",
+    "operator": "Intercity Rail",
+    "source": "Delhi",
+    "destination": "Hyderabad",
+    "departure": "07:15",
+    "duration_minutes": 1650,
+    "price": 1060,
+    "category": "Sleeper"
+  },
+  {
+    "option_id": "T41",
+    "mode": "train",
+    "operator": "Northern Express",
+    "source": "Delhi",
+    "destination": "Kolkata",
+    "departure": "16:25",
+    "duration_minutes": 1030,
+    "price": 2180,
+    "category": "AC 3-tier"
+  },
+  {
+    "option_id": "T42",
+    "mode": "train",
+    "operator": "Intercity Rail",
+    "source": "Delhi",
+    "destination": "Kolkata",
+    "departure": "07:15",
+    "duration_minutes": 1350,
+    "price": 930,
+    "category": "Sleeper"
+  },
+  {
+    "option_id": "T51",
+    "mode": "train",
+    "operator": "Northern Express",
+    "source": "Delhi",
+    "destination": "Patna",
+    "departure": "16:25",
+    "duration_minutes": 745,
+    "price": 1680,
+    "category": "AC 3-tier"
+  },
+  {
+    "option_id": "T52",
+    "mode": "train",
+    "operator": "Intercity Rail",
+    "source": "Delhi",
+    "destination": "Patna",
+    "departure": "07:15",
+    "duration_minutes": 900,
+    "price": 680,
+    "category": "Sleeper"
+  },
+  {
+    "option_id": "T61",
+    "mode": "train",
+    "operator": "Northern Express",
+    "source": "Mumbai",
+    "destination": "Bengaluru",
+    "departure": "16:25",
+    "duration_minutes": 1320,
+    "price": 1680,
+    "category": "AC 3-tier"
+  },
+  {
+    "option_id": "T62",
+    "mode": "train",
+    "operator": "Intercity Rail",
+    "source": "Mumbai",
+    "destination": "Bengaluru",
+    "departure": "07:15",
+    "duration_minutes": 1440,
+    "price": 735,
+    "category": "Sleeper"
+  }
+]

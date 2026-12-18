@@ -1,0 +1,90 @@
+[
+  {
+    "option_id": "B11",
+    "mode": "bus",
+    "operator": "Horizon Coaches",
+    "source": "Delhi",
+    "destination": "Mumbai",
+    "departure": "19:30",
+    "duration_minutes": 1580,
+    "price": 1690,
+    "category": "AC sleeper"
+  },
+  {
+    "option_id": "B12",
+    "mode": "bus",
+    "operator": "CityLink Coaches",
+    "source": "Delhi",
+    "destination": "Mumbai",
+    "departure": "17:55",
+    "duration_minutes": 1700,
+    "price": 1250,
+    "category": "Semi-sleeper"
+  },
+  {
+    "option_id": "B31",
+    "mode": "bus",
+    "operator": "Horizon Coaches",
+    "source": "Delhi",
+    "destination": "Hyderabad",
+    "departure": "19:30",
+    "duration_minutes": 2060,
+    "price": 2450,
+    "category": "AC sleeper"
+  },
+  {
+    "option_id": "B32",
+    "mode": "bus",
+    "operator": "CityLink Coaches",
+    "source": "Delhi",
+    "destination": "Hyderabad",
+    "departure": "17:55",
+    "duration_minutes": 2250,
+    "price": 1820,
+    "category": "Semi-sleeper"
+  },
+  {
+    "option_id": "B51",
+    "mode": "bus",
+    "operator": "Horizon Coaches",
+    "source": "Delhi",
+    "destination": "Patna",
+    "departure": "19:30",
+    "duration_minutes": 1180,
+    "price": 1320,
+    "category": "AC sleeper"
+  },
+  {
+    "option_id": "B52",
+    "mode": "bus",
+    "operator": "CityLink Coaches",
+    "source": "Delhi",
+    "destination": "Patna",
+    "departure": "17:55",
+    "duration_minutes": 1260,
+    "price": 960,
+    "category": "Semi-sleeper"
+  },
+  {
+    "option_id": "B61",
+    "mode": "bus",
+    "operator": "Horizon Coaches",
+    "source": "Mumbai",
+    "destination": "Bengaluru",
+    "departure": "19:30",
+    "duration_minutes": 970,
+    "price": 1420,
+    "category": "AC sleeper"
+  },
+  {
+    "option_id": "B62",
+    "mode": "bus",
+    "operator": "CityLink Coaches",
+    "source": "Mumbai",
+    "destination": "Bengaluru",
+    "departure": "17:55",
+    "duration_minutes": 1080,
+    "price": 1050,
+    "category": "Semi-sleeper"
+  }
+]

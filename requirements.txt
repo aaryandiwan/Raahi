@@ -1,0 +1,6 @@
+langgraph==1.2.17
+langchain-google-genai==4.6.0
+streamlit==1.56.0
+pydantic==2.13.5
+python-dotenv==1.2.3
+pytest==9.1.1
