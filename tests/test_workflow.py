@@ -66,7 +66,6 @@ def test_budget_priority_and_aliases():
 
 @pytest.mark.parametrize(("query", "expected"), [
     ("  ", "Enter a travel request"),
-    ("Travel from Delhi to Mumbai.", "include"),
     (request(destination="London"), "outside the sample network"),
     (request(destination="Delhi"), "must be different"),
     (request().replace("Delhi to Mumbai", "Mumbai to Delhi"), "direction"),
@@ -140,8 +139,41 @@ def test_gemini_adapter_sanitizes_errors(monkeypatch, error, message):
 
 def test_catalog_ids_and_dedicated_tool():
     options = [row for mode in ("flight", "train", "bus") for row in load_catalog(mode)]
-    assert len(options) == 32
+    assert len(options) == 38
     assert len({row.option_id for row in options}) == len(options)
     data = search_flights.invoke({"source": "NEW   DELHI", "destination": "bombay", "budget": 5000})
     assert data["matching"] == 2
     assert [row["option_id"] for row in data["options"]] == ["F11"]
+
+
+def test_short_route_and_later_date_for_booking():
+    graph, config, result = run("Patna to Delhi")
+    assert result["trip"]["budget"] is None
+    assert result["trip"]["travel_date"] is None
+    result = graph.invoke(
+        Command(resume={"approved": True, "option_id": "T71", "travel_date": DATE}), config
+    )
+    assert result["booking"]["travel_date"] == DATE
+
+
+def test_reverse_word_order_and_common_month_typo():
+    year = today_ist().year + 1
+    _, _, result = run(f"I want to book ticket to Delhi from Patna on 25th decemeber {year} and my budget is 3000 rupees")
+    trip = result["trip"]
+    assert (trip["source"], trip["destination"], trip["travel_date"], trip["budget"]) == (
+        "Patna", "Delhi", f"{year}-12-25", 3000
+    )
+    assert all(row["price"] <= 3000 for row in result["ranked"])
+
+
+def test_destination_only_keeps_other_requirements_for_clarification():
+    graph, _, result = run("Cheap train to Delhi tomorrow under 3k")
+    assert result["missing_cities"] == ["source"]
+    clarified = {**result["intent"], "source": "Patna"}
+    result = graph.invoke(
+        {"request": result["request"], "intent": clarified},
+        {"configurable": {"thread_id": "clarified-trip"}},
+    )
+    assert result["trip"]["budget"] == 3000
+    assert result["trip"]["modes"] == ["train"]
+    assert result["ranked"][0]["mode"] == "train"

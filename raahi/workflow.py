@@ -9,7 +9,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
-from raahi.models import Intent, MODES, RecommendationChoice, TravelOption, Trip, validate_trip
+from raahi.models import Intent, MODES, RecommendationChoice, TravelOption, Trip, validate_date, validate_trip
 from raahi.providers import Choose, Extract, ProviderError
 from raahi.travel_tools import SEARCH_TOOLS
 
@@ -22,6 +22,8 @@ class Event(TypedDict):
 
 class State(TypedDict, total=False):
     request: str
+    intent: dict
+    missing_cities: list[str]
     trip: dict
     options: Annotated[list[dict], add]
     trace: Annotated[list[Event], add]
@@ -35,12 +37,13 @@ def event(agent: str, status: str, detail: str) -> Event:
     return {"agent": agent, "status": status, "detail": detail}
 
 
-def supervise(request: str, extract: Extract) -> dict:
+def supervise(state: State, extract: Extract) -> dict:
+    request = state['request']
     if not request.strip() or len(request) > 1200:
         error = "Enter a travel request of 1–1,200 characters."
         return {"error": error, "trace": [event("Supervisor", "Needs input", error)]}
     try:
-        extracted = extract(request)
+        extracted = state['intent'] if 'intent' in state else extract(request)
     except ProviderError as exc:
         error = str(exc)
         return {"error": error, "trace": [event("Supervisor", "Failed", error)]}
@@ -49,6 +52,15 @@ def supervise(request: str, extract: Extract) -> dict:
     except ValueError:
         error = "The provider returned invalid travel requirements. Try rephrasing."
         return {"error": error, "trace": [event("Supervisor", "Failed", error)]}
+    missing = [field for field in ("source", "destination") if not getattr(intent, field)]
+    if missing:
+        question = {
+            ("source",): "Where are you leaving from?",
+            ("destination",): "Where would you like to go?",
+            ("source", "destination"): "Where are you leaving from, and where would you like to go?",
+        }[tuple(missing)]
+        return {"missing_cities": missing, "intent": intent.model_dump(),
+                "trace": [event("Supervisor", "Needs input", question)]}
     try:
         trip = validate_trip(intent)
     except ValueError as exc:
@@ -60,7 +72,7 @@ def supervise(request: str, extract: Extract) -> dict:
 
 
 def route_searches(state: State) -> list[str]:
-    return [END] if state.get("error") else state["trip"]["modes"]
+    return [END] if "trip" not in state else state["trip"]["modes"]
 
 
 def search_worker(state: State, mode: str) -> dict:
@@ -73,7 +85,8 @@ def search_worker(state: State, mode: str) -> dict:
         detail = f"{tool.name} could not read its sample catalog."
         return {"trace": [event(label, "Failed", detail)]}
     count = len(result["options"])
-    detail = f"{tool.name} returned {count} within budget from {result['matching']} route matches."
+    filter_note = " within budget" if trip.budget is not None else ""
+    detail = f"{tool.name} returned {count}{filter_note} from {result['matching']} route matches."
     return {"options": result["options"], "trace": [event(label, "Completed", detail)]}
 
 
@@ -83,7 +96,8 @@ def compare(state: State, choose: Choose | None) -> dict:
     if not options:
         failed = any(item["status"] == "Failed" for item in state["trace"])
         message = "No options were returned by the available sample searches." if failed else (
-            "No sample options met the route, transport, and budget constraints."
+            "No sample options matched your search. Try another mode or a higher budget." if trip.budget is not None else
+            "No sample schedules matched your route and transport choices."
         )
         return {"error": message, "trace": [event("Comparison", "No results", message)]}
 
@@ -147,18 +161,23 @@ def book(state: State, config: RunnableConfig) -> dict:
     if not isinstance(option_id, str) or option_id not in options:
         error = "Select a current search result before confirming."
         return {"error": error, "trace": [event("Booking", "Rejected", error)]}
+    try:
+        travel_date = validate_date(state["trip"]["travel_date"] or decision.get("travel_date"))
+    except ValueError as exc:
+        error = str(exc)
+        return {"error": error, "trace": [event("Booking", "Rejected", error)]}
     thread_id = config["configurable"]["thread_id"]
     reference = uuid5(NAMESPACE_URL, f"raahi:{thread_id}:{option_id}").hex[:10].upper()
     return {
         "booking": {"reference": f"RAAHI-{reference}", "option": options[option_id],
-                    "travel_date": state["trip"]["travel_date"]},
+                    "travel_date": travel_date.isoformat()},
         "trace": [event("Booking", "Confirmed", "Created one simulated reference after approval.")],
     }
 
 
 def build_graph(extract: Extract, choose: Choose | None = None):
     graph = StateGraph(State)
-    graph.add_node("supervisor", lambda state: supervise(state["request"], extract))
+    graph.add_node("supervisor", lambda state: supervise(state, extract))
     graph.add_edge(START, "supervisor")
     for mode in MODES:
         graph.add_node(mode, lambda state, selected_mode=mode: search_worker(state, selected_mode))

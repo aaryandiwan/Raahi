@@ -130,5 +130,27 @@
     "duration_minutes": 115,
     "price": 4200,
     "category": "Economy"
+  },
+  {
+    "option_id": "F71",
+    "mode": "flight",
+    "operator": "Aster Air",
+    "source": "Patna",
+    "destination": "Delhi",
+    "departure": "08:45",
+    "duration_minutes": 105,
+    "price": 4150,
+    "category": "Economy"
+  },
+  {
+    "option_id": "F72",
+    "mode": "flight",
+    "operator": "Meridian Skies",
+    "source": "Patna",
+    "destination": "Delhi",
+    "departure": "17:10",
+    "duration_minutes": 112,
+    "price": 4950,
+    "category": "Economy"
   }
 ]

@@ -18,7 +18,7 @@ def load_catalog(mode: str) -> tuple[TravelOption, ...]:
     return tuple(TravelOption.model_validate(row) for row in rows)
 
 
-def _find(mode: str, source: str, destination: str, budget: int) -> dict:
+def _find(mode: str, source: str, destination: str, budget: int | None) -> dict:
     start, end = canonical_city(source), canonical_city(destination)
     matching = [
         option for option in load_catalog(mode)
@@ -26,25 +26,25 @@ def _find(mode: str, source: str, destination: str, budget: int) -> dict:
     ]
     return {
         "matching": len(matching),
-        "options": [option.model_dump() for option in matching if option.price <= budget],
+        "options": [option.model_dump() for option in matching if budget is None or option.price <= budget],
     }
 
 
 @tool
-def search_flights(source: str, destination: str, budget: int) -> dict:
-    """Search illustrative flights for a directed route within an INR budget."""
+def search_flights(source: str, destination: str, budget: int | None = None) -> dict:
+    """Search illustrative flights for a directed route with an optional INR budget."""
     return _find("flight", source, destination, budget)
 
 
 @tool
-def search_trains(source: str, destination: str, budget: int) -> dict:
-    """Search illustrative trains for a directed route within an INR budget."""
+def search_trains(source: str, destination: str, budget: int | None = None) -> dict:
+    """Search illustrative trains for a directed route with an optional INR budget."""
     return _find("train", source, destination, budget)
 
 
 @tool
-def search_buses(source: str, destination: str, budget: int) -> dict:
-    """Search illustrative buses for a directed route within an INR budget."""
+def search_buses(source: str, destination: str, budget: int | None = None) -> dict:
+    """Search illustrative buses for a directed route with an optional INR budget."""
     return _find("bus", source, destination, budget)
 
 

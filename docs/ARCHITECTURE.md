@@ -25,7 +25,7 @@ flowchart TD
 
 | Node | Behavior | Shared state updates |
 | --- | --- | --- |
-| `supervisor` | Calls Gemini for structured intent or uses the offline parser. Canonicalizes city names and checks date, budget, direction, and modes. | `trip`, `trace`, or `error` |
+| `supervisor` | Calls Gemini for structured intent or uses the offline parser. Canonicalizes city names and checks date, budget, direction, and modes. | `trip`, `trace`, `error`, or saved `intent` and `missing_cities` |
 | `flight`, `train`, `bus` | Each worker invokes its own LangChain tool with the canonical route and INR ceiling. | `options`, `trace` |
 | `comparison` | Ranks returned rows and optionally asks Gemini to select a shortlist ID. | `ranked`, `recommendation`, `trace`, or `error` |
 | `booking` | Interrupts until the user decides. Revalidates approval and the selected ID after resume. | `booking`, `trace`, or `error` |
@@ -34,13 +34,13 @@ flowchart TD
 
 ## Providers and grounding
 
-`gemini_functions` wraps `ChatGoogleGenerativeAI` with Pydantic schemas for intent and shortlist selection. The supervisor accepts one natural-language request and Python validates the returned values. Route tools are called by graph workers through `tool.invoke`, so Gemini does not generate search arguments directly or execute those tools. `demo_extract` supports the given offline example format, ISO dates, INR budgets, mode keywords, and a limited ranking vocabulary.
+`gemini_functions` wraps `ChatGoogleGenerativeAI` with Pydantic schemas for intent and shortlist selection. The supervisor accepts a natural-language request and Python validates the returned values. If a city is missing, the graph stops and Streamlit asks for the missing field. The next search uses the saved intent with the city answer and preserves the original filters. Route tools are called by graph workers through `tool.invoke`, so Gemini does not generate search arguments directly or execute those tools. `demo_extract` supports short routes, destination-first wording, common date formats and relative dates, INR budgets, mode keywords, and a limited ranking vocabulary. Dates and budgets can be omitted while browsing.
 
 A cheapest or fastest request uses the matching metric, with a deterministic tie break. For balanced requests the default score is fare divided by the minimum fare plus duration divided by the minimum duration. Lower is better. The shortlist includes this balanced candidate, the lowest fare, and the shortest journey. Gemini can return one listed ID. If it fails or returns an unknown ID, the graph keeps the deterministic choice. Explanations use catalog facts and observed differences. Empty results stay empty.
 
 ## Approval and failures
 
-Streamlit creates one graph/checkpointer and a unique thread ID per search. The booking interrupt saves the checkpoint before any approval-sensitive work. The UI requires a selected option and an approval checkbox, then passes both through `Command(resume=...)` using the same thread. The node restarts and receives the decision at `interrupt`. It requires Boolean `True` and a current option ID. The reference is derived from the thread and option, so a retry for the same approved selection produces the same reference. The app removes the form after completion and checks that booking is pending before resuming.
+Streamlit creates one graph/checkpointer and a unique thread ID per search. The booking interrupt saves the checkpoint before any approval-sensitive work. The UI requires a selected option and an approval checkbox. If the request had no date, the form also requires a date. Streamlit passes that decision through `Command(resume=...)` using the same thread. The node restarts and receives the decision at `interrupt`. It requires Boolean `True` and a current option ID. The reference is derived from the thread and option, so a retry for the same approved selection produces the same reference. The app removes the form after completion and checks that booking is pending before resuming.
 
 A malformed or failed supervisor response stops before dispatch. A worker catalog error appears in the trace and successful workers remain usable. Gemini error messages are mapped to safe, actionable messages for authentication, rate limiting, model selection, network failures, and malformed output. Booking selections and approvals remain in the session. No payment or external booking service is integrated.
 

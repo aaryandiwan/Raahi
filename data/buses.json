@@ -86,5 +86,27 @@
     "duration_minutes": 1080,
     "price": 1050,
     "category": "Semi-sleeper"
+  },
+  {
+    "option_id": "B71",
+    "mode": "bus",
+    "operator": "Horizon Coaches",
+    "source": "Patna",
+    "destination": "Delhi",
+    "departure": "18:40",
+    "duration_minutes": 1180,
+    "price": 1390,
+    "category": "AC sleeper"
+  },
+  {
+    "option_id": "B72",
+    "mode": "bus",
+    "operator": "CityLink Coaches",
+    "source": "Patna",
+    "destination": "Delhi",
+    "departure": "16:25",
+    "duration_minutes": 1260,
+    "price": 1020,
+    "category": "Semi-sleeper"
   }
 ]

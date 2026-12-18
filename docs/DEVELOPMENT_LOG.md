@@ -19,3 +19,10 @@
 - The README describes the setup and the offline demonstration. The architecture guide documents the graph and state. The interview guide walks through the actual code, the default search, and nineteen interview questions.
 - Known limitations include date-independent fixtures, six sample route directions, an offline parser designed for the supplied format, session-scoped checkpoints, and a pending live Gemini smoke test. No public application deployment was attempted.
 - At 18:35 IST, pushed the implementation and documentation commits with git push -u origin main. Verified that the public GitHub API and git ls-remote returned the same main commit as the local repository. The working tree was clean.
+
+### Simpler trip entry
+
+- Changed the default prompt to a short route. The supervisor now keeps dates and budgets optional during browsing, saves extracted intent for a missing-city follow-up, and preserves date, mode, and price preferences through clarification.
+- Expanded offline parsing for destination-first requests, common written dates and month typos, relative dates, and budget shorthand. Added six synthetic Patna-to-Delhi options.
+- Added date selection to booking approval for searches with no date. The booking node validates the final date before issuing a simulated reference.
+- Ran the full suite with 33 passing tests. Chrome verified the original Patna-to-Delhi phrasing, the extracted 25 December 2026 date and ₹3,000 budget, and the rendered comparison. Updated the README screenshot with that run.

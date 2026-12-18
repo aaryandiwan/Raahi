@@ -130,5 +130,27 @@
     "duration_minutes": 1440,
     "price": 735,
     "category": "Sleeper"
+  },
+  {
+    "option_id": "T71",
+    "mode": "train",
+    "operator": "Northern Express",
+    "source": "Patna",
+    "destination": "Delhi",
+    "departure": "17:15",
+    "duration_minutes": 745,
+    "price": 1720,
+    "category": "AC 3-tier"
+  },
+  {
+    "option_id": "T72",
+    "mode": "train",
+    "operator": "Intercity Rail",
+    "source": "Patna",
+    "destination": "Delhi",
+    "departure": "08:05",
+    "duration_minutes": 900,
+    "price": 740,
+    "category": "Sleeper"
   }
 ]

@@ -24,9 +24,9 @@ Booking illustrates human-in-the-loop. LangGraph pauses while I review the compa
 | `data/` | Flights, trains, and buses are stored in one file each. IDs let ranking, selection, and booking refer to the same rows. |
 | `tests/` | Pytest checks each route and failure path with simulated provider responses. Streamlit AppTest submits the real forms programmatically. |
 
-## Walk through the default offline example
+## Walk through an offline example with a budget
 
-1. Start with “Travel from Delhi to Mumbai on YYYY-MM-DD with a budget of INR 5000. Compare flight, train, and bus.” Streamlit provides a date seven days ahead.
+1. Start with “Travel from Delhi to Mumbai on YYYY-MM-DD with a budget of INR 5000. Compare flight, train, and bus.” Use a current or future date. To browse with fewer details, enter only a route.
 2. State initially holds `request`. The supervisor builds `trip` and adds its dispatch event. All three travel modes are selected.
 3. The workers call `search_flights`, `search_trains`, and `search_buses`. The ₹5,250 flight F12 is over budget. F11, T11, T12, B11, and B12 are collected into `options` with their worker events.
 4. `compare` creates `ranked` and `recommendation`. In the offline example, F11 is the balanced leader at ₹4,600 and 130 minutes. The explanation also gives the difference from the lowest fare, ₹950 for T12.
@@ -52,14 +52,14 @@ Booking illustrates human-in-the-loop. LangGraph pauses while I review the compa
 16. **What happens when Gemini fails?** Extraction errors stop with feedback. If balanced selection fails, the graph uses its calculated choice.
 17. **How do you verify the project?** Pytest checks actual graph paths and tool output. mocks control model responses. AppTest drives search, selection, approval, and reset.
 18. **What would you change before scaling?** Add durable checkpoint storage, measure parsing quality and latency, introduce stronger request limits, and grow the catalog or connect an authorized data source.
-19. **What can the current app do?** It compares synthetic one-way schedule samples for six route directions, all independent of the requested date, and issues simulated references.
+19. **What can the current app do?** It compares synthetic one-way schedule samples for seven route directions, all independent of the requested date, and issues simulated references.
 
 ## Demo script
 
 1. Open the app and select **Offline demo** for a repeatable run, or **Google Gemini** if a working key is available.
-2. Submit the default request. Show the supervisor dispatch and each worker's tool event. Point out the comparison and the pending booking interrupt.
+2. Submit the default request. Show the supervisor dispatch and each worker's tool event. Point out the comparison and the pending booking interrupt. The short default request leaves the date flexible until booking.
 3. Click **Confirm simulation** before selecting and approving to show the guard. Then select the recommended option, check approval, and show the reference.
-4. Reset, remove “Compare flight, train, and bus”, and add “Cheapest train only.” Show that the trace contains one search worker.
+4. Reset and enter “Cheapest train to Delhi under ₹3,000.” Choose Patna when asked for a departure city. Show that the trace contains one search worker.
 
 ## Quick revision
 

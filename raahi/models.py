@@ -26,6 +26,7 @@ SUPPORTED_ROUTES = {
     ("Delhi", "Hyderabad"),
     ("Delhi", "Kolkata"),
     ("Delhi", "Patna"),
+    ("Patna", "Delhi"),
     ("Mumbai", "Bengaluru"),
 }
 
@@ -50,8 +51,8 @@ class Intent(BaseModel):
 class Trip(BaseModel):
     source: str
     destination: str
-    travel_date: date
-    budget: int = Field(gt=0, le=10_000_000)
+    travel_date: date | None
+    budget: int | None = Field(gt=0, le=10_000_000)
     modes: list[Mode]
     priority: Priority
 
@@ -73,28 +74,16 @@ class RecommendationChoice(BaseModel):
 
 
 def validate_trip(intent: Intent) -> Trip:
-    fields = {
-        "departure city": intent.source,
-        "destination city": intent.destination,
-        "travel date": intent.travel_date,
-        "budget in INR": intent.budget,
-    }
-    missing = [label for label, value in fields.items() if value is None or value == ""]
-    if missing:
-        raise ValueError("Please include " + ", ".join(missing) + ".")
+    if not intent.source or not intent.destination:
+        raise ValueError("Choose a departure city and destination.")
     source = canonical_city(intent.source)
     destination = canonical_city(intent.destination)
     if source is None or destination is None:
         raise ValueError("A city is outside the sample network. Check the supported routes.")
     if source == destination:
         raise ValueError("Departure and destination must be different.")
-    try:
-        travel_date = date.fromisoformat(intent.travel_date)
-        if travel_date.isoformat() != intent.travel_date or travel_date < today_ist():
-            raise ValueError
-    except ValueError:
-        raise ValueError("Enter a valid travel date today or later.") from None
-    if not 0 < intent.budget <= 10_000_000:
+    travel_date = validate_date(intent.travel_date) if intent.travel_date is not None else None
+    if intent.budget is not None and not 0 < intent.budget <= 10_000_000:
         raise ValueError("Enter a budget between ₹1 and ₹1,00,00,000.")
     if (source, destination) not in SUPPORTED_ROUTES:
         raise ValueError("That direction is outside the sample network. Check the supported routes.")
@@ -103,3 +92,13 @@ def validate_trip(intent: Intent) -> Trip:
         budget=intent.budget, modes=[mode for mode in MODES if not intent.modes or mode in intent.modes],
         priority=intent.priority,
     )
+
+
+def validate_date(value: str) -> date:
+    try:
+        travel_date = date.fromisoformat(value)
+        if travel_date.isoformat() != value or travel_date < today_ist():
+            raise ValueError
+    except (TypeError, ValueError):
+        raise ValueError("Enter a valid travel date today or later.") from None
+    return travel_date
