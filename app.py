@@ -136,11 +136,13 @@ def journey_card(row: dict, trip: dict, *, returning: bool = False) -> str:
     service_details = escape(number + row["category"] + extra)
     fare = fare_label(row["price"])
     if row.get("provider") == "RailRadar" and row["price"] is None:
-        fare = "Check fare below"
+        fare = "Fare unavailable"
     if row.get("fare_kind") in {"listed", "estimated", "sample"} and row["price"] is not None:
         fare = f"{row['fare_kind'].title()} {fare}"
     source_badge = escape(row.get("provider") or "Sample inventory")
     provenance = ""
+    if row.get("provider") == "RailRadar" and row["price"] is None:
+        provenance = "Verified fare information is not available from the connected provider."
     if row.get("provider") == "Yaanmitra":
         freshness = {"snapshot": "Stored snapshot", "live": "Provider search result"}.get(row.get("data_kind"), "")
         provenance = escape(" | ".join(filter(None, [
@@ -298,6 +300,7 @@ def show_train_quote(rows: list[dict], key: str) -> None:
             errors = quote.get("errors", {})
             if quote["price"] is not None:
                 st.write(f"**{fare_label(quote['price'])}**")
+                st.caption(f"Verified provider fare | {category} | Checked {quote['verified_fare']['checked_at']}")
             else:
                 st.info(f"Fare unavailable. {errors.get('fare', 'RailRadar did not supply a fare.')}")
             if quote["status"] or quote["seats"] is not None:

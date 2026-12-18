@@ -3,7 +3,8 @@
 import json
 import os
 import re
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
+from core.train_fares import validate_fare
 from functools import lru_cache
 from time import monotonic
 from hashlib import sha256
@@ -265,6 +266,8 @@ def _rail_quote_part(path: str, params: tuple, key: str, bucket: int, transport)
     return result
 
 
+_RAIL_RESTRICTIONS = {}
+
 def train_quote(row: dict, travel_class: str) -> dict:
     """Check the fare and forecast independently for one train and class."""
     key = _key("RAILRADAR_API_KEY", "train")
@@ -276,24 +279,36 @@ def train_quote(row: dict, travel_class: str) -> dict:
         "source": _station_code(row["departure_code"]), "destination": _station_code(row["arrival_code"]),
         "journeyDate": row["service_date"], "classCode": travel_class, "quotaCode": "GN",
     }.items())
+    restricted = _RAIL_RESTRICTIONS.get(key)
+    if restricted and monotonic() - restricted < 300:
+        return {"price": None, "status": None, "seats": None,
+                "errors": {"fare": "RailRadar fare access is restricted for this account.",
+                           "seats": "RailRadar seat access is restricted for this account."}}
     parts, errors = {}, {}
     for kind in ("fare", "seats"):
         try:
-            parts[kind] = _rail_quote_part(f"trains/{number}/{kind}", params, key, int(monotonic() // 120), get_json)
+            if kind == "fare":
+                parts[kind] = _rail(f"trains/{number}/fare", dict(params), key)
+            else:
+                parts[kind] = _rail_quote_part(f"trains/{number}/{kind}", params, key, int(monotonic() // 120), get_json)
         except LiveInventoryError as exc:
             errors[kind] = str(exc)
             if "active paid plan" in str(exc):
+                _RAIL_RESTRICTIONS[key] = monotonic()
                 errors.update(fare=str(exc), seats=str(exc))
                 break
     calendar = parts.get("seats", {}).get("calendar")
     entry = next((item for item in calendar if isinstance(item, dict)
                   and item.get("date") == row["service_date"]), {}) if isinstance(calendar, list) else {}
-    try:
-        total = float(parts["fare"]["breakdown"]["totalFare"])
-    except (TypeError, ValueError, KeyError):
-        total = None
+    checked_at = datetime.now(timezone.utc)
+    verified = validate_fare(parts.get("fare", {}), {
+        "trainNumber": number, **dict(params),
+    }, checked_at)
+    total = verified["price"] if verified else None
     result = {"price": total, "status": entry.get("status") or entry.get("statusCode"),
               "seats": entry.get("availableSeats")}
+    if verified:
+        result["verified_fare"] = verified
     if errors:
         result["errors"] = errors
     return result

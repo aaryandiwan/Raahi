@@ -135,3 +135,9 @@ The discovery track includes Manali, Goa, Jaipur, Kerala, Udaipur, Varanasi, Kas
 Use AI-assisted search with Sample inventory and a request such as "Compare flights and trains from Patna to Delhi on 25 December 2026 under 9000 INR." The Supervisor validates the extracted intent, requested workers invoke tools, and reducers combine the results before comparison. The recommendation is tied to a retrieved option ID. The expanded Behind your journey panel derives all six roles from the current trace and checkpoint. Unexecuted nodes appear as Skipped. A pending interrupt appears as Awaiting approval. No model reasoning text is shown.
 
 Without a Gemini key, Sample search explicitly uses the deterministic parser. Configured Gemini extraction failures remain visible and stop dispatch. Recommendation failures retain the validated deterministic choice. Workers remain programmatic tool invocations. Checkpoints are in memory, and references represent simulated bookings. No real reservation or payment occurs. Provider failures and missing fares can limit comparison.
+
+### Strict train fare validation
+
+RailRadar schedules remain available, while the configured account returns PLAN_UPGRADE_REQUIRED for reservation fares. No alternative free provider has been verified to provide authorized, current train/date/class-specific fares. IRCTC API access uses partner arrangements. Yaanmitra documents stored and estimated data, so it is not used as a verified train fare substitute.
+
+Numeric RailRadar quotes now require matching train, stations, journey date, class, quota, INR currency, positive finite totalFare, and a provider generation timestamp within two minutes. Incomplete responses show Fare unavailable. Fare calls bypass the successful-response cache. A five-minute account cooldown suppresses repeated subscription-restricted requests. Sample mode remains explicitly simulated. No live numeric fare has been verified with the configured account.

@@ -64,7 +64,11 @@ def test_rail_preserves_provider_times_and_quotes_on_request(monkeypatch):
     def fetch(url, params, provider, *, headers):
         seen.append((url, params))
         if url.endswith("/fare"):
-            return {"success": True, "data": {"breakdown": {"totalFare": "1225.50"}}}
+            from datetime import datetime, timezone
+            return {"success": True, "data": {
+                "trainNumber": "12028", **params, "currency": "INR",
+                "generatedAt": datetime.now(timezone.utc).isoformat(),
+                "breakdown": {"totalFare": "1225.50"}}}
         if url.endswith("/seats"):
             return {"success": True, "data": {"calendar": [
                 {"date": date.isoformat(), "status": "AVAILABLE 7", "availableSeats": 7},
@@ -86,7 +90,8 @@ def test_rail_preserves_provider_times_and_quotes_on_request(monkeypatch):
     assert rows[0]["price"] is None and rows[0]["available_seats"] is None
     assert seen[0][0].endswith("/between/SBC/MAS") and seen[0][1]["live"] == "true"
     quote = live_inventory.train_quote(rows[0], "CC")
-    assert quote == {"price": 1225.50, "status": "AVAILABLE 7", "seats": 7}
+    assert quote["price"] == 1225.50 and quote["status"] == "AVAILABLE 7" and quote["seats"] == 7
+    assert quote["verified_fare"]["currency"] == "INR"
 
 
 @pytest.mark.parametrize("mode, expected", [
