@@ -17,14 +17,14 @@ flowchart LR
     G[AI-assisted request] --> E[Gemini structured extraction] --> S
     S -->|Missing city, mode, or flight date| Q[Ask a follow-up]
     Q -->|Use saved trip details| S
-    S -->|Selected modes| F[Flight search]
-    S -->|Requested modes| T[Train search]
-    S -->|Requested modes| B[Bus search]
-    F --> C[Compare affordable results]
+    S -->|Selected modes| F["Flight worker · search_flight"]
+    S -->|Requested modes| T["Train worker · search_train"]
+    S -->|Requested modes| B["Bus worker · search_bus"]
+    F --> C["Comparison · compare / compare_live"]
     T --> C
     B --> C
     C --> L[Show provider or sample results and trace]
-    C -->|Eligible fares| H[Booking interrupt]
+    C -->|Eligible fares| H["Booking agent · book"]
     H -->|Select and approve| R[Simulated reference]
     H -->|Decline| X[End]
 ```
@@ -82,7 +82,16 @@ raahi/journey_times.py    Timezone conversion and return chronology
 raahi/flight_network.py   Published route snapshot and carrier examples
 raahi/sample_ground.py    Dated train and bus samples on regional corridors
 raahi/travel_tools.py     Flight, train, and bus tools
-raahi/workflow.py         Agents, graph, and booking interrupt
+raahi/workflow.py         Graph registration, routing, and checkpointing
+raahi/state.py            Shared state, list reducers, and trace events
+raahi/agents/
+  supervisor.py           Intent extraction and validation
+  flight_agent.py         Flight search and cabin filters
+  train_agent.py          Train search
+  bus_agent.py            Bus sample search and live availability feedback
+  _search.py              Shared tool calls, return searches, and traces
+  comparison_agent.py     Deterministic ranking and optional Gemini selection
+  booking_agent.py        Human approval and simulated booking
 data/                     Synthetic JSON catalogs
 tests/                    Workflow, provider, tool, and UI checks
 docs/                     Architecture, development journal, interview guide

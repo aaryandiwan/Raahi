@@ -73,3 +73,7 @@
 **Standard search** sends structured fields to LangGraph and queries configured live providers. **AI-assisted** sends a natural-language request to Gemini for structured intent, then uses the same graph. Choose **Sample** for simulated inventory or **Live** for provider results. Configure `GEMINI_API_KEY` in the local `.env` for AI-assisted search. Live flight and Indian rail searches use `SERPAPI_API_KEY` and `RAILRADAR_API_KEY`. Live bus inventory is currently unavailable.
 
 Python validates routes and dispatches deterministic workers with LangChain `tool.invoke`. Gemini can recommend an existing eligible ID from retrieved results. Python validates that ID, applies budget constraints, and writes the explanation from retrieved facts. The Agent execution panel shows actual node events. LangGraph pauses simulated booking with `interrupt()` and resumes the same thread with `Command(resume=...)` after explicit approval. Model-selected tool calls are deferred.
+
+### Agent module refactor
+
+Moved the six LangGraph nodes into dedicated modules under `raahi/agents`. The transport modules select mode-specific tools and share invocation and return-leg logic. Moved graph state and trace types into `raahi/state.py`. Workflow registration, conditional routing, and checkpointing stay in `raahi/workflow.py`.

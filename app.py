@@ -8,12 +8,13 @@ from uuid import uuid4
 import streamlit as st
 from langgraph.types import Command
 
+from raahi.agents.booking_agent import bookable_option, within_booking_budget
 from raahi.journey_times import fits_return, journey_times
 from raahi.live_inventory import LiveInventoryError, RAIL_CLASSES, train_quote
 from raahi.locations import location_choices
 from raahi.models import CABINS, Cabin, Intent, Mode, today_ist
 from raahi.providers import demo_extract, gemini_functions, gemini_key
-from raahi.workflow import bookable_option, build_graph, within_booking_budget
+from raahi.workflow import build_graph
 
 STYLE = Path(__file__).with_name("ui.css")
 MODES = {"flight": "Flights", "train": "Trains", "bus": "Buses"}

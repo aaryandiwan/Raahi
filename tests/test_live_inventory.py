@@ -123,7 +123,7 @@ def test_public_form_uses_live_mode_and_clears_places_on_switch():
 def test_live_recommendation_rejects_unretrieved_or_over_budget_ids():
     from raahi.locations import find_places
     from raahi.models import Intent, validate_trip
-    from raahi.workflow import compare_live
+    from raahi.agents.comparison_agent import compare_live
 
     trip = validate_trip(Intent(budget=5000), find_places("Delhi")[0], find_places("Mumbai")[0], ["flight"])
     rows = [

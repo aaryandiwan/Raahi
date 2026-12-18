@@ -14,14 +14,14 @@ flowchart TD
     supervisor -->|needs city, transport, or flight date| question[Show follow-up]
     question -->|saved intent plus answer| supervisor
     supervisor -->|validation or provider failure| END([END])
-    supervisor -->|flight selected| flight[Flight Agent calls search_flights]
-    supervisor -->|train selected| train[Train Agent calls search_trains]
-    supervisor -->|bus selected| bus[Bus Agent calls search_buses]
-    flight --> comparison
+    supervisor -->|flight selected| flight["flight_agent.search_flight"]
+    supervisor -->|train selected| train["train_agent.search_train"]
+    supervisor -->|bus selected| bus["bus_agent.search_bus"]
+    flight --> comparison["comparison_agent.compare / compare_live"]
     train --> comparison
     bus --> comparison
     comparison -->|no eligible fares| END
-    comparison -->|ranked choices| booking
+    comparison -->|ranked choices| booking["booking_agent.book"]
     booking --> pause[interrupt: selection and approval]
     pause --> command[Same thread: Command resume]
     command -->|approved valid option| reference[Simulated reference]
@@ -30,6 +30,8 @@ flowchart TD
 ```
 
 ## Graph and state
+
+`raahi/workflow.py` registers the six nodes, defines conditional routing, and compiles the graph. `raahi/state.py` defines `State`, `Event`, and the shared trace builder. The three deterministic search nodes select their mode-specific tools and delegate invocation and return-leg handling to `agents/_search.py`. Gemini callbacks belong to the supervisor and comparison stages. Booking uses deterministic validation and LangGraph interrupts.
 
 | Node | Behavior | Shared state updates |
 | --- | --- | --- |
