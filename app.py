@@ -16,6 +16,7 @@ from core.locations import location_choices
 from core.models import CABINS, Cabin, Intent, Mode, today_ist
 from core.providers import demo_extract, gemini_functions, gemini_key
 from core.workflow import build_graph
+from homepage import show_homepage
 
 STYLE = Path(__file__).with_name("ui.css")
 MODES = {"flight": "Flights", "train": "Trains", "bus": "Buses"}
@@ -381,12 +382,48 @@ def show_trace(result: dict) -> None:
             st.write("**Booking · Waiting for human approval**")
 
 
+def apply_discovery() -> None:
+    selection = st.session_state.pop("discovery", None)
+    if selection is None:
+        return
+    destination, region, mood = selection
+    clear_results()
+    st.session_state.discovery_region = region
+    st.session_state.discovery_mood = mood is not None
+    st.session_state.pop("mood_destination", None)
+    if mood:
+        st.session_state.search_type = "AI-assisted"
+        st.session_state.trip_request = mood
+    else:
+        st.session_state.search_type = "Standard search"
+        places = location_choices(st.session_state.get("travel_mode", "flight"))
+        st.session_state.destination = next(
+            (label for label, city in places.items() if destination and city.startswith(f"{destination},")), None
+        )
+        if destination and st.session_state.destination is None:
+            st.session_state.trip_request = f"I would like to travel to {destination}."
+            st.session_state.search_type = "AI-assisted"
+
+
+def return_home() -> None:
+    st.session_state.page = "home"
+
+
 def main() -> None:
-    st.set_page_config(page_title="Raahi · Ticket search", page_icon="✈️", layout="wide")
+    st.set_page_config(page_title="Raahi · Journey planner", page_icon="✈️", layout="wide")
     if not st.session_state.get("live_ui"):
         clear_results()
         st.session_state.live_ui = True
     st.html(STYLE)
+    for key in ("search_type", "travel_mode", "origin", "destination", "departure", "return_date",
+                "cabin", "trip_request", "inventory", "mood_destination", "selected", "selected_return", "approved"):
+        if key in st.session_state:
+            st.session_state[key] = st.session_state[key]
+    if st.session_state.get("page", "home") == "home":
+        show_homepage()
+        return
+    apply_discovery()
+    st.button("Back to Raahi home", on_click=return_home)
     st.html("""
 <header class="brand">
     <h1>Raahi</h1>
@@ -394,19 +431,27 @@ def main() -> None:
     <p class="tagline">Many agents. One journey.</p>
 </header>
 """)
-    st.segmented_control("Search type", ["Standard search", "AI-assisted"], default="Standard search",
+    st.segmented_control("Search type", ["Standard search", "AI-assisted"],
+                         default=None if "search_type" in st.session_state else "Standard search",
                          required=True, key="search_type", on_change=clear_results)
     if st.session_state.search_type == "AI-assisted":
+        request = st.text_area("Describe your trip", max_chars=1200, key="trip_request")
+        mood = st.session_state.get("discovery_mood", False)
+        arrival = None
+        if mood:
+            arrival = st.selectbox("Where would you like to go?", list(location_choices("flight")),
+                                   index=None, placeholder="Choose an arrival city", key="mood_destination")
         with st.form("assistant"):
-            request = st.text_area("Describe your trip", max_chars=1200)
-            inventory = st.radio("Inventory", ["Live", "Sample"], horizontal=True)
+            inventory = st.radio("Inventory", ["Live", "Sample"], horizontal=True, key="inventory")
             submitted = st.form_submit_button("Ask Raahi", type="primary")
-        if submitted:
+        if submitted and mood and not arrival:
+            st.warning("Choose an arrival city before searching.")
+        elif submitted:
             clear_results()
             if key := gemini_key():
                 extract, choose = gemini_functions(key)
                 st.session_state.graph = build_graph(extract, choose, live=inventory == "Live")
-                run_search(request)
+                run_search(f"{request}\nDestination: {location_choices('flight')[arrival]}." if arrival else request)
             else:
                 st.info("Set GEMINI_API_KEY in the local .env file to enable AI-assisted search.")
         if "result" in st.session_state:
@@ -415,11 +460,26 @@ def main() -> None:
         return
     with st.container(border=True, key="search_panel"):
         mode = st.segmented_control(
-            "Travel mode", list(MODES), default="flight", required=True,
+            "Travel mode", list(MODES), required=True,
+            default=None if "travel_mode" in st.session_state else "flight",
             format_func=MODES.__getitem__, key="travel_mode", label_visibility="collapsed",
             on_change=change_transport,
         )
         locations = location_choices(mode)
+        region = st.session_state.get("discovery_region")
+        if region:
+            arrivals = {label: city for label, city in locations.items() if city.endswith(f", {region}, India")}
+            if arrivals:
+                if region == "Himachal Pradesh":
+                    st.caption("For Manali, choose a nearby arrival city in Himachal Pradesh.")
+                with st.form("regional_arrival", border=False):
+                    arrival = st.selectbox(f"Choose an arrival city in {region}", list(arrivals), index=None)
+                    use_arrival = st.form_submit_button("Use arrival city")
+                if use_arrival and arrival:
+                    st.session_state.destination = arrival
+                    st.session_state.discovery_region = None
+            else:
+                st.info(f"Choose a nearby arrival city for {region} in the destination field.")
         with st.form("ticket_search", border=False):
             origin_col, destination_col, date_col, return_col = st.columns([1.25, 1.25, 0.9, 0.9])
             origin = origin_col.selectbox("From", list(locations), index=None, placeholder="", key="origin")

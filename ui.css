@@ -82,3 +82,133 @@
     .journey-card .journey-duration { grid-row: 3; }
     .journey-card .journey-fare { text-align: left; }
 }
+
+/* Discovery homepage. Planner styles remain scoped to their existing controls. */
+.stMainBlockContainer:has(.st-key-travel_home) {
+    max-width: 1320px;
+    padding: clamp(.75rem, 2.5vw, 2rem) clamp(.9rem, 4vw, 3rem) 2rem;
+}
+.stMain:has(.st-key-travel_home) { background: #f8f5ef; }
+.st-key-travel_home { color: #18332e; }
+.st-key-travel_hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: 24px;
+    padding: clamp(1.35rem, 5vw, 4.4rem);
+    min-height: 29rem;
+    justify-content: center;
+    background: #233e39;
+    color: #fffaf1;
+}
+.st-key-travel_hero:has(.home-hero-art) > div { position: static; }
+.home-hero-art {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(90deg, #0c221feF 0%, #0c221fb8 45%, #0c221f45 100%),
+                var(--hero-photo) 58% center / cover no-repeat;
+}
+.home-headline, .hero-location { position: relative; }
+.home-wordmark {
+    font: 700 1.12rem/1.2 Georgia, serif;
+    letter-spacing: .23em;
+    margin: 0 0 .24rem;
+}
+.home-tagline { color: #e8e5da; font-size: .88rem; margin: 0 0 1.6rem; }
+.home-headline h1, .home-section h2, .home-quote {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: 500;
+    letter-spacing: -.035em;
+}
+.home-headline h1 {
+    color: #fffaf1;
+    font-size: clamp(2.45rem, 6vw, 5rem);
+    line-height: .98;
+    margin: 0 0 1.15rem;
+    padding: 0;
+}
+.home-lede { max-width: 31rem; margin: 0; color: #f5f0e5; font-size: clamp(1rem, 1.65vw, 1.16rem); }
+.st-key-hero_actions { max-width: 25rem; }
+.st-key-hero_actions button, .home-explore { min-height: 2.9rem; border-radius: 8px; font-weight: 650; }
+.st-key-hero_actions button { color: #1c3e32; background: #fbebcc; border-color: #fbebcc; }
+.st-key-hero_actions button:hover { color: #112e24; background: #fff7e6; border-color: #fff7e6; }
+.home-explore {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    text-decoration: none;
+    border: 1px solid #ece6d5;
+    color: #fffaf1 !important;
+    padding: .35rem .55rem;
+}
+.home-explore:hover { background: #ffffff25; }
+.home-explore:focus-visible { outline: 2px solid #fcedca; outline-offset: 3px; }
+.hero-location { color: #ebe6da; font-size: .8rem; margin: .15rem 0 0; }
+.home-section { margin: clamp(1.1rem, 3vw, 2.45rem) 0 .25rem; scroll-margin-top: 1rem; }
+.home-section h2 { color: #18332e; font-size: clamp(1.85rem, 4vw, 3.2rem); padding: 0; margin: 0; }
+.home-section p { color: #51635a; max-width: 36rem; margin: .45rem 0 0; }
+.st-key-discovery_grid [data-testid="stHorizontalBlock"],
+.st-key-mood_grid [data-testid="stHorizontalBlock"] {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .9rem;
+}
+.st-key-discovery_grid [data-testid="stColumn"], .st-key-mood_grid [data-testid="stColumn"] {
+    width: auto !important;
+    min-width: 0 !important;
+}
+.st-key-discovery_grid [class*="st-key-destination_"] {
+    gap: .32rem;
+    height: 100%;
+    background: #fffcf5;
+    border: 1px solid #e0ddd0;
+    border-radius: 15px;
+    overflow: hidden;
+    padding-bottom: .6rem;
+}
+.st-key-discovery_grid [class*="st-key-destination_"]:hover,
+.st-key-discovery_grid [class*="st-key-destination_"]:focus-within { border-color: #77978c; }
+.destination-story img { width: 100%; height: auto; display: block; aspect-ratio: 8/6; object-fit: cover; }
+.destination-story > div { padding: .8rem .8rem .35rem; }
+.destination-story h3 { font: 500 1.55rem/1.15 Georgia, serif; color: #1c3e32; padding: 0; margin: 0; }
+.destination-story p { color: #29463e; font-size: .84rem; font-weight: 650; margin: .25rem 0; }
+.destination-story q { color: #53655c; font-size: .82rem; font-style: italic; }
+.st-key-discovery_grid [data-testid="stButton"] { padding: 0 .6rem; }
+.st-key-travel_home .st-key-discovery_grid button, .st-key-mood_grid button {
+    color: #1c3e32;
+    background: #fffcf5;
+    border-color: #d8d9cb;
+    min-height: 2.75rem;
+}
+.st-key-travel_home .st-key-discovery_grid button:hover, .st-key-mood_grid button:hover {
+    color: #173a2c;
+    border-color: #77978c;
+    background: #e9efe7;
+}
+.home-quote {
+    margin: 1.25rem 0 0;
+    padding: 1.05rem 0 0;
+    border-top: 1px solid #deded0;
+    color: #526658;
+    font-size: clamp(1.15rem, 2.8vw, 2rem);
+    font-style: italic;
+}
+@media (max-width: 800px) {
+    .st-key-discovery_grid [data-testid="stHorizontalBlock"],
+    .st-key-mood_grid [data-testid="stHorizontalBlock"] {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 420px) {
+    .st-key-travel_hero { min-height: 25rem; padding: 1.2rem; border-radius: 16px; }
+    .st-key-hero_actions [data-testid="stHorizontalBlock"] {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: .5rem;
+    }
+    .st-key-hero_actions [data-testid="stColumn"] { width: 100% !important; min-width: 0 !important; }
+    .destination-story > div { padding: .65rem .55rem .15rem; }
+    .destination-story h3 { font-size: 1.32rem; }
+}

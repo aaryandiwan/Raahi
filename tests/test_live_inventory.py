@@ -105,6 +105,7 @@ def test_live_graph_never_falls_back_without_inventory(mode, expected):
 
 def test_public_form_uses_live_mode_and_clears_places_on_switch():
     app = AppTest.from_file("app.py", default_timeout=20).run()
+    next(button for button in app.button if button.label == "Plan my journey").click().run()
     choices = location_choices("flight")
     for field, code in (("origin", "BLR"), ("destination", "MAA")):
         value = find_places(code)[0].label

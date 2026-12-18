@@ -91,3 +91,8 @@ Verification: 95 pytest cases passed. Streamlit startup, real Gemini extraction 
 
 Moved the six agent modules and their shared search helper to root-level `agents/`. Moved graph orchestration, state, models, provider and inventory adapters, travel tools, and supporting utilities into root-level `core/`. Updated application, test, and dataset builder imports. The core modules remain one directory below the project root, so existing relative dataset and environment paths still resolve. Baseline before migration was 95 passing tests.
 After migration, all 95 tests passed. A fresh Streamlit process returned a healthy status. Real Gemini extraction and recommendation used sample inventory, exposed the agent trace, and issued a simulated reference only after explicit approval.
+
+### Travel discovery homepage
+
+Added an image-led entry page with destination cards, travel moods, and one-click access to the existing planner. The cards use native Streamlit callbacks, and Explore uses an in-page link. Handoffs preserve editable inputs and never submit a search. The Manali destination asks for a nearby Himachal Pradesh arrival city because the bundled index lacks the intended Manali entry. Photography is optimized locally and credited in the app. The graph, agents, and booking logic were left intact.
+Checked the homepage in Chrome at desktop, tablet, and phone widths. Verified the Explore link, planner navigation, Jaipur prefill, and the beach mood handoff in the browser. Verified a real Gemini recommendation and pending approval from the new planner entry using sample inventory.

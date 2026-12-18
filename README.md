@@ -9,6 +9,12 @@ Python validates routes and dispatches deterministic workers with LangChain `too
 
 Raahi compares one-way and round-trip departures in the app, with local times, fares and availability when the provider supplies them. Sample schedules, fares, and seat counts are simulated.
 
+### Explore and plan
+
+Raahi opens on a photo-led homepage. **Explore destinations** jumps to Manali, Goa, Jaipur, and Kerala. **Plan my journey** opens the existing search form. Destination cards prefill a supported city or ask you to choose an arrival city for the area. Travel mood cards open AI-assisted search with an editable prompt and ask for an arrival city before searching. Browsing does not call Gemini or any inventory provider.
+
+[View the homepage screenshot](docs/homepage.webp). The five local WebP photographs depict Leh, Solang Valley, Palolem, Hawa Mahal, and the Alappuzha backwaters. The homepage's **Photography credits** section links to the Wikimedia Commons originals, creators, and individual licenses. Resized copies retain their source licenses.
+
 ### How it works
 
 ```mermaid
@@ -48,7 +54,7 @@ python -m venv .venv
 
 The standard form runs without Gemini credentials. Live results require credentials for the selected travel provider.
 
-Choose **Flights**, **Trains**, or **Buses**. Open the blank **From** and **To** dropdowns or type to filter them by location. Flight searches accept airport codes such as `DEL` and `BLR`. Train searches display common station codes such as `NDLS` and `PNBE`, and bus searches use city names. A country choice prompts you to choose a city. Select a departure date and an optional return date. Flights also let you choose Economy, Premium economy, or Business. Results stay in the app and can be sorted by departure, fare, or journey time. Flight searches can also show only nonstop options.
+Click **Plan my journey**, then choose **Flights**, **Trains**, or **Buses**. Open the blank **From** and **To** dropdowns or type to filter them by location. Flight searches accept airport codes such as `DEL` and `BLR`. Train searches display common station codes such as `NDLS` and `PNBE`, and bus searches use city names. A country choice prompts you to choose a city. Select a departure date and an optional return date. Flights also let you choose Economy, Premium economy, or Business. Results stay in the app and can be sorted by departure, fare, or journey time. Flight searches can also show only nonstop options.
 
 - Patna → Bengaluru
 - Patna → London

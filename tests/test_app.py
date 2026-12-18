@@ -45,6 +45,7 @@ def journey_list(app):
 
 def test_blank_search_and_static_suggestions():
     app = AppTest.from_file("app.py", default_timeout=20).run()
+    next(button for button in app.button if button.label == "Plan my journey").click().run()
     assert not app.exception
     assert len(app.sidebar) == 0
     assert not app.text_area
@@ -66,6 +67,7 @@ def test_blank_search_and_static_suggestions():
 def test_search_shows_every_dated_sample_flight_in_departure_order():
     departure = today_ist() + timedelta(days=7)
     app = AppTest.from_file("app.py", default_timeout=20).run()
+    next(button for button in app.button if button.label == "Plan my journey").click().run()
     find_tickets(app, "PAT", "LHR", departure)
     assert not app.exception
     assert not app.radio
@@ -81,6 +83,7 @@ def test_search_shows_every_dated_sample_flight_in_departure_order():
 
 def test_country_resolution_preserves_date_and_booking_requires_approval():
     app = AppTest.from_file("app.py", default_timeout=20).run()
+    next(button for button in app.button if button.label == "Plan my journey").click().run()
     find_tickets(app, "Patna", "Italy", today_ist())
     assert any("Choose a city" in item.value for item in app.subheader)
     app.selectbox(key="clarify_destination").select("Rome, Lazio, Italy")
@@ -100,6 +103,7 @@ def test_country_resolution_preserves_date_and_booking_requires_approval():
 
 def test_switch_transport_and_filter_sample_tickets():
     app = AppTest.from_file("app.py", default_timeout=20).run()
+    next(button for button in app.button if button.label == "Plan my journey").click().run()
     departure = today_ist() + timedelta(days=7)
     find_tickets(app, "PAT", "DEL", departure, "train")
     assert not app.exception
@@ -123,6 +127,7 @@ def test_switch_transport_and_filter_sample_tickets():
 
 def test_round_trip_cabin_sorts_and_approves_both_directions():
     app = AppTest.from_file("app.py", default_timeout=20).run()
+    next(button for button in app.button if button.label == "Plan my journey").click().run()
     departure = today_ist() + timedelta(days=7)
     inbound = departure + timedelta(days=3)
     find_tickets(app, "DEL", "BLR", departure, return_date=inbound, cabin="Business")
@@ -145,6 +150,7 @@ def test_round_trip_cabin_sorts_and_approves_both_directions():
 
 def test_train_dropdown_offers_station_abbreviations():
     app = AppTest.from_file("app.py", default_timeout=20).run()
+    next(button for button in app.button if button.label == "Plan my journey").click().run()
     app.button_group(key="travel_mode").set_value("train").run()
     assert any("PNBE" in label for label in app.selectbox(key="origin").options)
     assert any("NDLS" in label for label in app.selectbox(key="destination").options)
@@ -152,6 +158,7 @@ def test_train_dropdown_offers_station_abbreviations():
 
 def test_switching_modes_clears_both_endpoints_and_previous_results():
     app = AppTest.from_file("app.py", default_timeout=20).run()
+    next(button for button in app.button if button.label == "Plan my journey").click().run()
     departure = today_ist() + timedelta(days=7)
     for current, following in [("flight", "train"), ("train", "bus"), ("bus", "flight")]:
         find_tickets(app, "Bengaluru", "Chennai", departure, mode=current)
@@ -177,6 +184,7 @@ def test_ai_form_invokes_extractor_and_routes_workers(monkeypatch):
     monkeypatch.setattr(providers, "gemini_key", lambda: "test-key")
     monkeypatch.setattr(providers, "gemini_functions", lambda _: (extract, None))
     app = AppTest.from_file("app.py").run()
+    next(button for button in app.button if button.label == "Plan my journey").click().run()
     app.button_group(key="search_type").set_value("AI-assisted").run()
     app.text_area[0].set_value("Compare flights and trains from Patna to Delhi")
     app.radio[0].set_value("Sample")
@@ -187,3 +195,51 @@ def test_ai_form_invokes_extractor_and_routes_workers(monkeypatch):
     assert {entry["agent"] for entry in result["trace"]} == {"Supervisor", "Flight", "Train", "Comparison"}
     assert result["__interrupt__"]
     assert not result.get("booking")
+
+
+@pytest.mark.parametrize("destination", ["Manali", "Goa", "Jaipur", "Kerala"])
+def test_home_destination_handoff(destination):
+    app = AppTest.from_file("app.py").run()
+    assert any('href="#destinations"' in element.proto.body for element in app.get("html"))
+    assert not app.selectbox
+    widget(app, f"Plan for {destination}").click().run()
+    assert not app.exception
+    assert app.selectbox(key="origin").value is None
+    assert app.date_input(key="departure").value is None
+    field = app.selectbox(key="destination")
+    if destination in {"Manali", "Goa", "Kerala"}:
+        region = "Himachal Pradesh" if destination == "Manali" else destination
+        assert field.value is None
+        picker = next(box for box in app.selectbox if box.label == f"Choose an arrival city in {region}")
+        picker.select(picker.options[0])
+        widget(app, "Use arrival city").click().run()
+        assert app.selectbox(key="destination").value is not None
+    else:
+        assert destination in field.value
+    edited = next(option for option in field.options if "Delhi, Delhi, India" in option)
+    app.selectbox(key="destination").select(edited).run()
+    assert app.selectbox(key="destination").value == edited
+    assert "result" not in app.session_state
+
+
+@pytest.mark.parametrize("mood", ["Mountain escape", "Beach getaway", "City adventure", "A spontaneous trip"])
+def test_home_mood_requires_an_arrival_before_search(mood, monkeypatch):
+    from core import providers
+
+    def unexpected_key_lookup():
+        pytest.fail("Homepage interactions must not start an AI search")
+
+    monkeypatch.setattr(providers, "gemini_key", unexpected_key_lookup)
+    app = AppTest.from_file("app.py").run()
+    widget(app, mood).click().run()
+    assert not app.exception
+    assert app.button_group(key="search_type").value == "AI-assisted"
+    assert app.text_area(key="trip_request").value
+    assert app.selectbox(key="mood_destination").value is None
+    widget(app, "Ask Raahi").click().run()
+    assert any("Choose an arrival city" in warning.value for warning in app.warning)
+    app.text_area(key="trip_request").set_value("My edited trip")
+    widget(app, "Back to Raahi home").click().run()
+    widget(app, "Plan my journey").click().run()
+    assert app.text_area(key="trip_request").value == "My edited trip"
+    assert "result" not in app.session_state
