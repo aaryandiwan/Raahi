@@ -2,9 +2,9 @@
 
 from langchain_core.tools import BaseTool
 
-from raahi.live_inventory import LiveInventoryError
-from raahi.models import Trip
-from raahi.state import event
+from core.live_inventory import LiveInventoryError
+from core.models import Trip
+from core.state import event
 
 
 def search_sample(trip: Trip, mode: str, tool: BaseTool, **filters: str) -> dict:

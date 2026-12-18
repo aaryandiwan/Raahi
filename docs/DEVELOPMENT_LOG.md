@@ -86,3 +86,8 @@ Moved the six LangGraph nodes into dedicated modules under `raahi/agents`. The t
 - **Verification on 18 December 2026** confirmed 14 Patna to Delhi schedules. RailRadar returned HTTP 403 `PLAN_UPGRADE_REQUIRED` for both fare and seat availability using a known train and actual station codes. No paid subscription was added. Yaanmitra returned nine usable options each for Delhi to Jaipur, Mumbai to Pune, and Delhi to Lucknow for 24 December. Delhi to Lucknow initially returned a transient HTTP 503. The observed fares were estimates.
 
 Verification: 95 pytest cases passed. Streamlit startup, real Gemini extraction and recommendation with sample inventory, explicit simulated booking approval, and Streamlit rendering of Yaanmitra bus results were checked independently.
+
+### Root-level project structure
+
+Moved the six agent modules and their shared search helper to root-level `agents/`. Moved graph orchestration, state, models, provider and inventory adapters, travel tools, and supporting utilities into root-level `core/`. Updated application, test, and dataset builder imports. The core modules remain one directory below the project root, so existing relative dataset and environment paths still resolve. Baseline before migration was 95 passing tests.
+After migration, all 95 tests passed. A fresh Streamlit process returned a healthy status. Real Gemini extraction and recommendation used sample inventory, exposed the agent trace, and issued a simulated reference only after explicit approval.

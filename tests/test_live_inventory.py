@@ -5,11 +5,11 @@ from datetime import timedelta
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from raahi import live_inventory
-from raahi.locations import find_places, location_choices
-from raahi.models import today_ist
-from raahi.providers import demo_extract
-from raahi.workflow import build_graph
+from core import live_inventory
+from core.locations import find_places, location_choices
+from core.models import today_ist
+from core.providers import demo_extract
+from core.workflow import build_graph
 
 
 @pytest.fixture(autouse=True)
@@ -121,9 +121,9 @@ def test_public_form_uses_live_mode_and_clears_places_on_switch():
 
 
 def test_live_recommendation_rejects_unretrieved_or_over_budget_ids():
-    from raahi.locations import find_places
-    from raahi.models import Intent, validate_trip
-    from raahi.agents.comparison_agent import compare_live
+    from core.locations import find_places
+    from core.models import Intent, validate_trip
+    from agents.comparison_agent import compare_live
 
     trip = validate_trip(Intent(budget=5000), find_places("Delhi")[0], find_places("Mumbai")[0], ["flight"])
     rows = [

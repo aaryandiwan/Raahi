@@ -1,10 +1,10 @@
 """Deterministic flight search worker."""
 
-from raahi.agents._search import search_live, search_sample
-from raahi.live_inventory import search_live_flights
-from raahi.models import Trip
-from raahi.state import State
-from raahi.travel_tools import search_flights
+from agents._search import search_live, search_sample
+from core.live_inventory import search_live_flights
+from core.models import Trip
+from core.state import State
+from core.travel_tools import search_flights
 
 
 def search_flight(state: State, *, live: bool = False) -> dict:

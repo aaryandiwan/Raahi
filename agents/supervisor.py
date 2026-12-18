@@ -1,9 +1,9 @@
 """Resolve and validate trip intent, optionally using an LLM extractor."""
 
-from raahi.locations import area_places, find_places, suggested_transport
-from raahi.models import Intent, validate_trip
-from raahi.providers import Extract, ProviderError
-from raahi.state import State, event
+from core.locations import area_places, find_places, suggested_transport
+from core.models import Intent, validate_trip
+from core.providers import Extract, ProviderError
+from core.state import State, event
 
 
 def supervise(state: State, extract: Extract, *, require_date: bool = False) -> dict:

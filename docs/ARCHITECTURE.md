@@ -10,18 +10,18 @@ Raahi's ticket form supplies a structured intent and the selected transport mode
 flowchart TD
     standard[Standard search] --> START([START])
     ai[AI-assisted request] --> START
-    START --> supervisor[Supervisor validates intent and invokes Gemini extraction for AI requests]
+    START --> supervisor[agents.supervisor.supervise validates intent and invokes Gemini for AI requests]
     supervisor -->|needs city, transport, or flight date| question[Show follow-up]
     question -->|saved intent plus answer| supervisor
     supervisor -->|validation or provider failure| END([END])
-    supervisor -->|flight selected| flight["flight_agent.search_flight"]
-    supervisor -->|train selected| train["train_agent.search_train"]
-    supervisor -->|bus selected| bus["bus_agent.search_bus: Yaanmitra or labeled sample fallback"]
-    flight --> comparison["comparison_agent.compare / compare_live"]
+    supervisor -->|flight selected| flight["agents.flight_agent.search_flight"]
+    supervisor -->|train selected| train["agents.train_agent.search_train"]
+    supervisor -->|bus selected| bus["agents.bus_agent.search_bus: Yaanmitra or labeled sample fallback"]
+    flight --> comparison["agents.comparison_agent.compare / compare_live"]
     train --> comparison
     bus --> comparison
     comparison -->|no eligible fares| END
-    comparison -->|ranked choices| booking["booking_agent.book"]
+    comparison -->|ranked choices| booking["agents.booking_agent.book"]
     booking --> pause[interrupt: selection and approval]
     pause --> command[Same thread: Command resume]
     command -->|approved valid option| reference[Simulated reference]
@@ -31,7 +31,7 @@ flowchart TD
 
 ## Graph and state
 
-`raahi/workflow.py` registers the six nodes, defines conditional routing, and compiles the graph. `raahi/state.py` defines `State`, `Event`, and the shared trace builder. The three deterministic search nodes select their mode-specific tools and delegate invocation and return-leg handling to `agents/_search.py`. Gemini callbacks belong to the supervisor and comparison stages. Booking uses deterministic validation and LangGraph interrupts.
+`core/workflow.py` registers the six nodes, defines conditional routing, and compiles the graph. `core/state.py` defines `State`, `Event`, and the shared trace builder. The three deterministic search nodes select their mode-specific tools and delegate invocation and return-leg handling to `agents/_search.py`. Gemini callbacks belong to the supervisor and comparison stages. Booking uses deterministic validation and LangGraph interrupts.
 
 | Node | Behavior | Shared state updates |
 | --- | --- | --- |

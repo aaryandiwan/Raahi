@@ -12,8 +12,8 @@ from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
 
-from raahi.locations import city_near_words, area_places, find_places
-from raahi.models import Intent, RecommendationChoice, today_ist
+from core.locations import city_near_words, area_places, find_places
+from core.models import Intent, RecommendationChoice, today_ist
 
 Extract = Callable[[str], Intent]
 Choose = Callable[[list[dict]], RecommendationChoice]

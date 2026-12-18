@@ -2,11 +2,11 @@
 
 from langchain_core.tools import tool
 
-from raahi.agents._search import search_live, search_sample
-from raahi.live_inventory import search_live_trains, train_quote
-from raahi.models import Trip
-from raahi.state import State
-from raahi.travel_tools import search_trains
+from agents._search import search_live, search_sample
+from core.live_inventory import search_live_trains, train_quote
+from core.models import Trip
+from core.state import State
+from core.travel_tools import search_trains
 
 
 def search_train(state: State, *, live: bool = False) -> dict:

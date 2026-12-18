@@ -6,9 +6,9 @@ from functools import cache
 from hashlib import blake2b
 from pathlib import Path
 
-from raahi.flight_network import airport_city, find_air_path
-from raahi.locations import Place, route_distance
-from raahi.models import TravelOption
+from core.flight_network import airport_city, find_air_path
+from core.locations import Place, route_distance
+from core.models import TravelOption
 
 PROFILES = Path(__file__).resolve().parent.parent / "data" / "sample_flight_profiles.json"
 HUBS = {"IN": "Delhi", "GB": "London", "US": "New York", "AE": "Dubai", "FR": "Paris"}

@@ -21,15 +21,15 @@ Booking illustrates human-in-the-loop. LangGraph pauses while I review the compa
 | File | Entry points, inputs, and outputs |
 | --- | --- |
 | `app.py` | `main` builds the forms. `start_search` accepts the request and provider, builds the graph, and keeps its result/config in session state. `show_results` presents the trace, table, and approval. `resume_booking` forwards a confirmed decision to the pending thread. |
-| `raahi/models.py` | `Intent` represents extracted fields. `validate_trip` checks and converts them into a `Trip`. `TravelOption` validates each catalog row. `canonical_city` maps case-insensitive names and aliases to catalog names. |
-| `raahi/providers.py` | `gemini_key` loads environment configuration. `gemini_functions` returns two callable adapters for extraction and selection. `_invoke` maps provider failures to safe UI messages. `demo_extract` returns the same intent type from simpler request text. |
-| `raahi/travel_tools.py` | `search_flights`, `search_trains`, and `search_buses` accept two city names and an optional budget. All three accept a date. Flight can use `generated_flights` and the airport route snapshot. Train and bus read fixtures through `load_catalog` or use `generated_ground` for regional samples. |
-| `raahi/workflow.py` | `build_graph` registers nodes and compiles the graph. `route_searches` and `route_to_booking` implement conditional edges. |
-| `raahi/state.py` | `State` and `Event` define shared data and trace entries. |
-| `raahi/agents/supervisor.py` | `supervise` invokes the configured extractor when given free text, validates the trip, and selects transport modes. |
-| `raahi/agents/flight_agent.py`, `train_agent.py`, `bus_agent.py` | `search_flight`, `search_train`, and `search_bus` select their respective tools. `_search.py` handles invocation, reverse legs, and trace events. |
-| `raahi/agents/comparison_agent.py` | `compare` and `compare_live` evaluate retrieved results and can validate a Gemini shortlist selection. |
-| `raahi/agents/booking_agent.py` | `book` pauses for explicit approval, validates the chosen legs, and issues a simulated reference. |
+| `core/models.py` | `Intent` represents extracted fields. `validate_trip` checks and converts them into a `Trip`. `TravelOption` validates each catalog row. `canonical_city` maps case-insensitive names and aliases to catalog names. |
+| `core/providers.py` | `gemini_key` loads environment configuration. `gemini_functions` returns two callable adapters for extraction and selection. `_invoke` maps provider failures to safe UI messages. `demo_extract` returns the same intent type from simpler request text. |
+| `core/travel_tools.py` | `search_flights`, `search_trains`, and `search_buses` accept two city names and an optional budget. All three accept a date. Flight can use `generated_flights` and the airport route snapshot. Train and bus read fixtures through `load_catalog` or use `generated_ground` for regional samples. |
+| `core/workflow.py` | `build_graph` registers nodes and compiles the graph. `route_searches` and `route_to_booking` implement conditional edges. |
+| `core/state.py` | `State` and `Event` define shared data and trace entries. |
+| `agents/supervisor.py` | `supervise` invokes the configured extractor when given free text, validates the trip, and selects transport modes. |
+| `agents/flight_agent.py`, `train_agent.py`, `bus_agent.py` | `search_flight`, `search_train`, and `search_bus` select their respective tools. `_search.py` handles invocation, reverse legs, and trace events. |
+| `agents/comparison_agent.py` | `compare` and `compare_live` evaluate retrieved results and can validate a Gemini shortlist selection. |
+| `agents/booking_agent.py` | `book` pauses for explicit approval, validates the chosen legs, and issues a simulated reference. |
 | `data/` | Flights, trains, and buses are stored in one file each. IDs let ranking, selection, and booking refer to the same rows. |
 | `tests/` | Pytest checks each route and failure path with simulated provider responses. Streamlit AppTest submits the real forms programmatically. |
 

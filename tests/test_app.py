@@ -5,10 +5,10 @@ import pytest
 
 from streamlit.testing.v1 import AppTest
 
-from raahi.locations import find_places, location_choices
-from raahi.models import today_ist
-from raahi.travel_tools import search_flights
-from raahi import workflow
+from core.locations import find_places, location_choices
+from core.models import today_ist
+from core.travel_tools import search_flights
+from core import workflow
 
 
 @pytest.fixture(autouse=True)
@@ -164,8 +164,8 @@ def test_switching_modes_clears_both_endpoints_and_previous_results():
         assert "result" not in app.session_state
 
 def test_ai_form_invokes_extractor_and_routes_workers(monkeypatch):
-    from raahi import providers
-    from raahi.models import Intent
+    from core import providers
+    from core.models import Intent
 
     requests = []
 

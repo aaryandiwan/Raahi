@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-from raahi.locations import Place
+from core.locations import Place
 
 Mode = Literal["flight", "train", "bus"]
 Cabin = Literal["Economy", "Premium economy", "Business"]

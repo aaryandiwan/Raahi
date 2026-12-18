@@ -9,7 +9,7 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from raahi.locations import Place, _key, _places, route_distance
+from core.locations import Place, _key, _places, route_distance
 
 # Map airports in outlying municipalities to the city market commonly searched.
 CITY_MARKETS = {

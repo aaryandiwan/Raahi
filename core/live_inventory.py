@@ -16,9 +16,9 @@ from dotenv import dotenv_values
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field
 
-from raahi.journey_times import city_timezone
-from raahi.locations import RAIL_CODES, airport_city_labels, find_places, route_distance, Place
-from raahi.models import Cabin, Mode
+from core.journey_times import city_timezone
+from core.locations import RAIL_CODES, airport_city_labels, find_places, route_distance, Place
+from core.models import Cabin, Mode
 
 ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
 FLIGHT_ENDPOINT = "https://serpapi.com/search.json"

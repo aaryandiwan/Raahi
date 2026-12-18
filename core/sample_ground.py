@@ -5,9 +5,9 @@ from datetime import date
 from functools import cache
 from pathlib import Path
 
-from raahi.locations import Place, route_distance
-from raahi.models import Mode, TravelOption
-from raahi.sample_flights import seats_for
+from core.locations import Place, route_distance
+from core.models import Mode, TravelOption
+from core.sample_flights import seats_for
 
 CORRIDORS = Path(__file__).resolve().parent.parent / "data" / "ground_corridors.json"
 ISLAND_REGIONS = {

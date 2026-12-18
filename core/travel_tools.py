@@ -7,11 +7,11 @@ from pathlib import Path
 
 from langchain_core.tools import tool
 
-from raahi.flight_network import india_route_carriers
-from raahi.locations import find_places
-from raahi.models import Cabin, TravelOption, canonical_city
-from raahi.sample_flights import generated_flights, seats_for
-from raahi.sample_ground import generated_ground
+from core.flight_network import india_route_carriers
+from core.locations import find_places
+from core.models import Cabin, TravelOption, canonical_city
+from core.sample_flights import generated_flights, seats_for
+from core.sample_ground import generated_ground
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 FILES = {"flight": "flights.json", "train": "trains.json", "bus": "buses.json"}

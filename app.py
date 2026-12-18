@@ -8,14 +8,14 @@ from uuid import uuid4
 import streamlit as st
 from langgraph.types import Command
 
-from raahi.agents.booking_agent import bookable_option, within_booking_budget
-from raahi.journey_times import fits_return, journey_times
-from raahi.agents.train_agent import check_train_fare
-from raahi.live_inventory import LiveInventoryError, RAIL_CLASSES
-from raahi.locations import location_choices
-from raahi.models import CABINS, Cabin, Intent, Mode, today_ist
-from raahi.providers import demo_extract, gemini_functions, gemini_key
-from raahi.workflow import build_graph
+from agents.booking_agent import bookable_option, within_booking_budget
+from core.journey_times import fits_return, journey_times
+from agents.train_agent import check_train_fare
+from core.live_inventory import LiveInventoryError, RAIL_CLASSES
+from core.locations import location_choices
+from core.models import CABINS, Cabin, Intent, Mode, today_ist
+from core.providers import demo_extract, gemini_functions, gemini_key
+from core.workflow import build_graph
 
 STYLE = Path(__file__).with_name("ui.css")
 MODES = {"flight": "Flights", "train": "Trains", "bus": "Buses"}

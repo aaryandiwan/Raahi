@@ -4,7 +4,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from functools import cache
 from zoneinfo import ZoneInfo
 
-from raahi.locations import find_places
+from core.locations import find_places
 
 
 @cache

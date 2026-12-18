@@ -5,16 +5,16 @@ from functools import partial
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 
-from raahi.agents.booking_agent import book, bookable_option, within_booking_budget
-from raahi.agents.bus_agent import search_bus
-from raahi.agents.comparison_agent import compare, compare_live
-from raahi.agents.flight_agent import search_flight
-from raahi.agents.supervisor import supervise
-from raahi.agents.train_agent import search_train
-from raahi.journey_times import fits_return
-from raahi.models import MODES
-from raahi.providers import Choose, Extract
-from raahi.state import State
+from agents.booking_agent import book, bookable_option, within_booking_budget
+from agents.bus_agent import search_bus
+from agents.comparison_agent import compare, compare_live
+from agents.flight_agent import search_flight
+from agents.supervisor import supervise
+from agents.train_agent import search_train
+from core.journey_times import fits_return
+from core.models import MODES
+from core.providers import Choose, Extract
+from core.state import State
 
 WORKERS = {"flight": search_flight, "train": search_train, "bus": search_bus}
 

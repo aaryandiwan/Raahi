@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
-from raahi.locations import Place, airport_city_labels
+from core.locations import Place, airport_city_labels
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 

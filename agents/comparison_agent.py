@@ -2,10 +2,10 @@
 
 from datetime import datetime, timezone
 
-from raahi.agents.booking_agent import bookable_option
-from raahi.models import RecommendationChoice, TravelOption, Trip
-from raahi.providers import Choose, ProviderError
-from raahi.state import State, event
+from agents.booking_agent import bookable_option
+from core.models import RecommendationChoice, TravelOption, Trip
+from core.providers import Choose, ProviderError
+from core.state import State, event
 
 
 def compare_live(state: State, choose: Choose | None = None) -> dict:

@@ -4,13 +4,13 @@ from unittest.mock import Mock
 import pytest
 from langgraph.types import Command
 
-from raahi.flight_network import find_air_path
-from raahi.journey_times import journey_times
-from raahi.locations import area_places, find_places
-from raahi.models import Intent, RecommendationChoice, today_ist
-from raahi.providers import ProviderError, demo_extract, gemini_functions
-from raahi.travel_tools import load_catalog, search_buses, search_flights, search_trains
-from raahi.workflow import build_graph
+from core.flight_network import find_air_path
+from core.journey_times import journey_times
+from core.locations import area_places, find_places
+from core.models import Intent, RecommendationChoice, today_ist
+from core.providers import ProviderError, demo_extract, gemini_functions
+from core.travel_tools import load_catalog, search_buses, search_flights, search_trains
+from core.workflow import build_graph
 
 
 DATE = (today_ist() + timedelta(days=7)).isoformat()
@@ -127,7 +127,7 @@ def test_gemini_adapter_sanitizes_errors(monkeypatch, error, message):
     model = Mock()
     model.with_structured_output.return_value.invoke.side_effect = RuntimeError(error)
     factory = Mock(return_value=model)
-    monkeypatch.setattr("raahi.providers.ChatGoogleGenerativeAI", factory)
+    monkeypatch.setattr("core.providers.ChatGoogleGenerativeAI", factory)
     extract, _ = gemini_functions("test-key")
     with pytest.raises(ProviderError) as exc:
         extract("sample request")
@@ -255,7 +255,7 @@ def test_sold_out_flight_is_visible_but_not_recommended_or_bookable(monkeypatch)
     def sample_seats(route, service_id, day, minimum):
         return 0 if service_id == "G1" else 4
 
-    monkeypatch.setattr("raahi.sample_flights.seats_for", sample_seats)
+    monkeypatch.setattr("core.sample_flights.seats_for", sample_seats)
     graph, config, result = run(f"Flight from Patna to Rome on {DATE}")
     assert result["cheapest_flight"]["option_id"] != "G1"
     assert next(row for row in result["ranked"] if row["option_id"] == "G1")["available_seats"] == 0

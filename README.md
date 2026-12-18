@@ -74,17 +74,18 @@ Tests exercise routing, tool filtering, comparison, validation, provider failure
 ```text
 app.py                    Streamlit ticket search and booking simulation
 ui.css                    Responsive booking and results layout
-raahi/models.py           Structured input, validated trip, travel option
-raahi/providers.py        Gemini adapter and offline parser
-raahi/locations.py        Offline city lookup and mode suggestions
-raahi/sample_flights.py   Synthetic air schedules and seat counts by date
-raahi/journey_times.py    Timezone conversion and return chronology
-raahi/flight_network.py   Published route snapshot and carrier examples
-raahi/sample_ground.py    Dated train and bus samples on regional corridors
-raahi/travel_tools.py     Flight, train, and bus tools
-raahi/workflow.py         Graph registration, routing, and checkpointing
-raahi/state.py            Shared state, list reducers, and trace events
-raahi/agents/
+core/models.py           Structured input, validated trip, travel option
+core/providers.py        Gemini adapter and offline parser
+core/locations.py        Offline city lookup and mode suggestions
+core/sample_flights.py   Synthetic air schedules and seat counts by date
+core/journey_times.py    Timezone conversion and return chronology
+core/flight_network.py   Published route snapshot and carrier examples
+core/sample_ground.py    Dated train and bus samples on regional corridors
+core/travel_tools.py     Flight, train, and bus tools
+core/live_inventory.py   SerpApi, RailRadar, and Yaanmitra adapters
+core/workflow.py         Graph registration, routing, and checkpointing
+core/state.py            Shared state, list reducers, and trace events
+agents/
   supervisor.py           Intent extraction and validation
   flight_agent.py         Flight search and cabin filters
   train_agent.py          Train search
