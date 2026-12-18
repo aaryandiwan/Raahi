@@ -124,3 +124,7 @@ Without a Gemini key, Sample search explicitly uses the deterministic parser. Co
 RailRadar schedules remain available, while the configured account returns PLAN_UPGRADE_REQUIRED for reservation fares. No alternative free provider has been verified to provide authorized, current train/date/class-specific fares. IRCTC API access uses partner arrangements. Yaanmitra documents stored and estimated data, so it is not used as a verified train fare substitute.
 
 Numeric RailRadar quotes now require matching train, stations, journey date, class, quota, INR currency, positive finite totalFare, and a provider generation timestamp within two minutes. Incomplete responses show Fare unavailable. Fare calls bypass the successful-response cache. A five-minute account cooldown suppresses repeated subscription-restricted requests. Sample mode remains explicitly simulated. No live numeric fare has been verified with the configured account.
+
+### Official railway booking
+
+Train cards link to https://www.irctc.co.in/nget/train-search in a new tab. Expand Train details for booking and use Copy train details for the train, stations, date, and class reference. Live train booking is handed to IRCTC. Demo inventory retains explicit simulated approval. No train-specific deep link or fare estimate is generated.

@@ -24,6 +24,8 @@ def route_searches(state: State) -> list[str]:
 
 
 def route_to_booking(state: State) -> str:
+    if state.get("live") and state.get("recommendation", {}).get("mode") == "train":
+        return END
     if not state.get("recommendation"):
         return END
     trip = state["trip"]

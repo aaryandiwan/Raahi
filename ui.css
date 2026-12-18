@@ -332,3 +332,9 @@
 .carousel-arrows button {background:#fffcf5;color:#1c3e32;border:1px solid #d8d9cb;border-radius:50%;width:2.6rem;height:2.6rem;cursor:pointer;}
 @media(max-width:800px){.st-key-discovery_grid [data-testid="stColumn"]{flex-basis:calc((100% - .9rem)/2);}}
 @media(max-width:450px){.st-key-discovery_grid [data-testid="stColumn"]{flex-basis:78%;}}
+
+.train-booking {grid-column:1/-1;display:flex;align-items:start;justify-content:space-between;gap:.7rem;flex-wrap:wrap;}
+.irctc-action {display:inline-block;background:#17465b;color:#fff!important;text-decoration:none;padding:.65rem .8rem;border-radius:8px;font-size:.85rem;}
+.train-booking details {font-size:.8rem;color:#304a61;}
+.train-booking pre {white-space:pre-wrap;overflow-wrap:anywhere;font-size:.78rem;}
+.copy-train {background:#f5f5ee;color:#17465b;border:1px solid #ccd5cd;border-radius:6px;padding:.4rem .65rem;cursor:pointer;}

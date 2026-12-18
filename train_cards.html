@@ -1,0 +1,15 @@
+<script>
+if (!window.raahiTrainCopy) {
+ window.raahiTrainCopy = true;
+ document.addEventListener('click', async event => {
+   const button = event.target.closest('.copy-train');
+   if (!button) return;
+   try {
+     await navigator.clipboard.writeText(button.dataset.details);
+     button.textContent = 'Copied';
+   } catch {
+     button.textContent = 'Select and copy the train details above';
+   }
+ });
+}
+</script>

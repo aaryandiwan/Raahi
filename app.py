@@ -118,7 +118,7 @@ def fare_label(price: float | None) -> str:
 def journey_card(row: dict, trip: dict, *, returning: bool = False) -> str:
     seats = row["available_seats"]
     if seats is None:
-        availability = "Check availability below" if row.get("provider") == "RailRadar" else "Seat availability unknown"
+        availability = "" if row.get("provider") == "RailRadar" else "Seat availability unknown"
     elif seats == 0:
         availability = "Sold out"
     else:
@@ -136,13 +136,12 @@ def journey_card(row: dict, trip: dict, *, returning: bool = False) -> str:
     service_details = escape(number + row["category"] + extra)
     fare = fare_label(row["price"])
     if row.get("provider") == "RailRadar" and row["price"] is None:
-        fare = "Fare unavailable"
+        fare = "Check current fare on IRCTC"
     if row.get("fare_kind") in {"listed", "estimated", "sample"} and row["price"] is not None:
         fare = f"{row['fare_kind'].title()} {fare}"
     source_badge = escape(row.get("provider") or "Sample inventory")
     provenance = ""
-    if row.get("provider") == "RailRadar" and row["price"] is None:
-        provenance = "Verified fare information is not available from the connected provider."
+
     if row.get("provider") == "Yaanmitra":
         freshness = {"snapshot": "Stored snapshot", "live": "Provider search result"}.get(row.get("data_kind"), "")
         provenance = escape(" | ".join(filter(None, [
@@ -152,6 +151,23 @@ def journey_card(row: dict, trip: dict, *, returning: bool = False) -> str:
         f'<a href="{escape(link["url"])}" target="_blank" rel="noopener noreferrer">{escape(link["label"])}</a>'
         for link in row.get("booking_links", [])
     )
+    train_action = ""
+    if row["mode"] == "train":
+        text = "\n".join([
+            f"Train: {row.get('service_number') or 'Not reported'} | {row['operator']}",
+            f"From: {row.get('departure_code') or row['source']}",
+            f"To: {row.get('arrival_code') or row['destination']}",
+            f"Travel date: {departure:%Y-%m-%d} | Departure: {departure:%H:%M}",
+            f"Arrival: {arrival:%Y-%m-%d %H:%M}",
+            f"Class: {row.get('selected_class') or 'Choose on IRCTC'}",
+        ])
+        train_action = f"""
+<div class="train-booking">
+<a class="irctc-action" href="https://www.irctc.co.in/nget/train-search" target="_blank" rel="noopener noreferrer">Check fare &amp; book on IRCTC</a>
+<details><summary>Train details for booking</summary>
+<pre>{escape(text)}</pre><button type="button" class="copy-train" data-details="{escape(text, quote=True)}">Copy train details</button>
+</details>
+</div>"""
     return f"""
 <article class="journey-card" aria-label="{escape(row['operator'])} {escape(row['option_id'])}">
   <div class="journey-service">
@@ -177,6 +193,7 @@ def journey_card(row: dict, trip: dict, *, returning: bool = False) -> str:
     {f"<span>{links}</span>" if links else ""}
     <span class="{seat_style}">{availability}</span>
   </div>
+  {train_action}
 </article>
 """
 
@@ -269,6 +286,8 @@ def show_leg(
     if visible:
         cards = "".join(journey_card(row, trip, returning=returning) for row in visible)
         st.html(f'<div class="journey-list">{cards}</div>')
+        if any(row["mode"] == "train" for row in visible):
+            st.html(Path(__file__).with_name("train_cards.html"), unsafe_allow_javascript=True)
     else:
         st.info("All sample departures are sold out. Turn off the seats filter to view the schedule.")
 
@@ -337,6 +356,8 @@ def show_results(result: dict) -> None:
         if not (result.get("ranked") or result.get("return_options")):
             return
     live = result.get("live", False)
+    if live and "train" in result["trip"]["modes"]:
+        st.info("Live train fares and seat availability can be checked on IRCTC. Booking is completed securely on the official website.")
 
     trip = result["trip"]
     explanation = result.get("explanation") or result.get("recommendation", {}).get("explanation")
@@ -374,20 +395,15 @@ def show_results(result: dict) -> None:
     if trip["return_date"]:
         out_tab, back_tab = st.tabs(["Outbound", "Return"])
         with out_tab:
-            if live and "train" in modes:
-                show_train_quote([row for row in shown if row["mode"] == "train"], "outbound")
             show_leg(shown, trip, mode, only_available, nonstop=nonstop)
         with back_tab:
-            if live and "train" in modes:
-                show_train_quote([row for row in shown_return if row["mode"] == "train"], "return")
             show_leg(shown_return, trip, mode, only_available, returning=True, nonstop=nonstop)
         if (not live or mode == "flight") and rows and inbound and not (result.get("__interrupt__") or result.get("booking") or result.get("error")):
             st.caption("Try different dates if these departures do not form a bookable round trip.")
     else:
-        if live and "train" in modes:
-            show_train_quote([row for row in shown if row["mode"] == "train"], "outbound")
         show_leg(shown, trip, mode, only_available, nonstop=nonstop)
-    show_booking(result, shown, shown_return)
+    show_booking(result, [row for row in shown if not (live and row["mode"] == "train")],
+                 [row for row in shown_return if not (live and row["mode"] == "train")])
 
 
 def show_trace(result: dict) -> None:
