@@ -393,14 +393,18 @@ def apply_discovery() -> None:
         return
     destination, region, mood = selection
     clear_results()
+    for key in ("origin", "destination", "departure", "return_date", "regional_city",
+                "trip_request", "mood_destination"):
+        st.session_state.pop(key, None)
     st.session_state.discovery_region = region
     st.session_state.discovery_mood = mood is not None
-    st.session_state.pop("mood_destination", None)
     if mood:
         st.session_state.search_type = "AI-assisted"
         st.session_state.trip_request = mood
     else:
         st.session_state.search_type = "Standard search"
+        if destination is None:
+            return
         places = location_choices(st.session_state.get("travel_mode", "flight"))
         st.session_state.destination = next(
             (label for label, city in places.items() if destination and city.startswith(f"{destination},")), None

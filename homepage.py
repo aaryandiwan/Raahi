@@ -34,8 +34,8 @@ def photo(name: str) -> str:
 def open_planner(*, destination: str | None = None, region: str | None = None,
                  mood: str | None = None) -> None:
     st.session_state.page = "planner"
-    if destination or region or mood:
-        st.session_state.discovery = (destination, region, mood)
+    # Every homepage entry, including the general action, starts a new trip.
+    st.session_state.discovery = (destination, region, mood)
 
 
 def show_homepage() -> None:

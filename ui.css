@@ -1,4 +1,7 @@
 [data-testid="stHeader"] { visibility: hidden; }
+[data-testid="stAppViewContainer"], [data-testid="stMain"] {
+    background-color: var(--background-color, #f8f5ef);
+}
 .stMainBlockContainer {
     max-width: 1050px;
     padding: .65rem clamp(1rem, 4vw, 3rem) 3rem;
@@ -59,7 +62,6 @@
     max-width: 1320px;
     padding: clamp(.75rem, 2.5vw, 2rem) clamp(.9rem, 4vw, 3rem) 2rem;
 }
-.stMain:has(.st-key-travel_home) { background: #f8f5ef; }
 .st-key-travel_home { color: #18332e; }
 .st-key-travel_hero {
     position: relative;
@@ -185,7 +187,6 @@
 }
 
 /* Journey planner */
-.stMain:has(.planner-hero) { background: #f8f5ef; }
 .stMainBlockContainer:has(.planner-hero) {
     max-width: 1160px;
     padding: .85rem clamp(.9rem, 4vw, 2.5rem) 3rem;

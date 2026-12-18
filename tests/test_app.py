@@ -239,7 +239,83 @@ def test_home_mood_requires_an_arrival_before_search(mood, monkeypatch):
     widget(app, "Ask Raahi").click().run()
     assert any("Choose an arrival city" in warning.value for warning in app.warning)
     app.text_area(key="trip_request").set_value("My edited trip")
+    app.run()
+    assert app.text_area(key="trip_request").value == "My edited trip"
     widget(app, "Back to Raahi home").click().run()
     widget(app, "Plan my journey").click().run()
-    assert app.text_area(key="trip_request").value == "My edited trip"
+    assert app.button_group(key="search_type").value == "Standard search"
+    assert not app.text_area
     assert "result" not in app.session_state
+
+
+@pytest.mark.parametrize(("first", "second", "scene", "region"), [
+    ("Plan for Manali", "Plan my journey", "hero", None),
+    ("Plan for Goa", "Plan my journey", "hero", None),
+    ("Plan for Jaipur", "Plan for Kerala", "kerala", "Kerala"),
+    ("Plan for Kerala", "Plan for Manali", "manali", "Himachal Pradesh"),
+])
+def test_home_handoffs_replace_previous_destination(first, second, scene, region):
+    app = AppTest.from_file("app.py").run()
+    widget(app, first).click().run()
+    for box in app.selectbox:
+        if box.label.startswith("Choose an arrival city"):
+            box.select(box.options[0])
+            widget(app, "Use arrival city").click().run()
+            break
+    assert app.selectbox(key="destination").value is not None
+    widget(app, "Back to Raahi home").click().run()
+    widget(app, second).click().run()
+    assert not app.exception
+    assert any(f'data-scene="{scene}"' in item.proto.body for item in app.get("html"))
+    assert app.selectbox(key="origin").value is None
+    assert app.selectbox(key="destination").value is None
+    pickers = [box for box in app.selectbox if box.label.startswith("Choose an arrival city")]
+    assert [box.label for box in pickers] == ([f"Choose an arrival city in {region}"] if region else [])
+    assert all(box.value is None for box in pickers)
+    assert "result" not in app.session_state
+
+
+def test_general_entry_clears_trip_but_input_edits_preserve_other_fields():
+    app = AppTest.from_file("app.py").run()
+    widget(app, "Plan my journey").click().run()
+    origin = next(label for label in app.selectbox(key="origin").options if "PAT" in label and "Patna," in label)
+    destination = next(label for label in app.selectbox(key="destination").options if "JAI" in label and "Jaipur," in label)
+    departure = today_ist() + timedelta(days=7)
+    app.selectbox(key="origin").select(origin).run()
+    app.date_input(key="departure").set_value(departure).run()
+    app.selectbox(key="destination").select(destination).run()
+    assert app.selectbox(key="origin").value == origin
+    assert app.date_input(key="departure").value == departure
+    assert app.selectbox(key="destination").value == destination
+    assert "result" not in app.session_state
+    widget(app, "Back to Raahi home").click().run()
+    widget(app, "Plan my journey").click().run()
+    assert app.selectbox(key="origin").value is None
+    assert app.selectbox(key="destination").value is None
+    assert app.date_input(key="departure").value is None
+
+
+def test_general_entry_clears_previous_results_trace_and_pending_booking():
+    app = AppTest.from_file("app.py").run()
+    widget(app, "Plan for Jaipur").click().run()
+    find_tickets(app, "Delhi", "Jaipur", today_ist() + timedelta(days=7), mode="train")
+    assert app.session_state.result["__interrupt__"]
+    assert any(panel.label == "Agent execution" for panel in app.expander)
+    app.checkbox(key="approved").check().run()
+    widget(app, "Back to Raahi home").click().run()
+    widget(app, "Plan my journey").click().run()
+    assert all(key not in app.session_state for key in ("result", "thread", "graph", "approved", "selected"))
+    assert not app.expander
+
+
+def test_native_theme_and_rerun_have_one_matching_canvas_style():
+    import tomllib
+    from pathlib import Path
+
+    with Path(".streamlit/config.toml").open("rb") as config:
+        assert tomllib.load(config)["theme"]["backgroundColor"].lower() == "#f8f5ef"
+    app = AppTest.from_file("app.py").run()
+    for label in ("Plan my journey", "Back to Raahi home", "Plan my journey"):
+        widget(app, label).click().run()
+        sheets = [item.proto.body for item in app.get("html") if 'var(--background-color, #f8f5ef)' in item.proto.body]
+        assert len(sheets) == 1

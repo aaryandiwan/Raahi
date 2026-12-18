@@ -100,3 +100,7 @@ Checked the homepage in Chrome at desktop, tablet, and phone widths. Verified th
 ### Journey planner redesign
 
 Replaced the plain planner header and fixed route suggestions with compact destination-aware photography and welcome copy. Reused the licensed homepage photos. Standard inputs update the scene as the user edits, while search still requires an explicit button press. The region selector, search modes, provider labels, and approval controls continue to use the existing flows. Verified the default and destination-themed planner in Chrome at desktop, tablet, and phone widths. Real Gemini with sample inventory rendered result cards and reached simulated booking approval.
+
+### Stable planner theme and navigation
+
+Set the cream canvas in the native Streamlit theme and removed page-dependent canvas overrides. Each homepage action now creates a new trip context. General entry clears the prior route, dates, region and search or booking results, while destination cards initialize their own arrival context. Edits inside the planner preserve other input fields. All 110 regression tests passed.
