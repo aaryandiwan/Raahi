@@ -13,7 +13,7 @@ Raahi compares one-way and round-trip departures in the app, with local times, f
 
 Raahi opens on a photo-led homepage. **Explore destinations** jumps to Manali, Goa, Jaipur, and Kerala. **Plan my journey** opens the existing search form. Destination cards prefill a supported city or ask you to choose an arrival city for the area. Travel mood cards open AI-assisted search with an editable prompt and ask for an arrival city before searching. Browsing does not call Gemini or any inventory provider.
 
-[View the homepage screenshot](docs/homepage.webp). The five local WebP photographs depict Leh, Solang Valley, Palolem, Hawa Mahal, and the Alappuzha backwaters. The homepage's **Photography credits** section links to the Wikimedia Commons originals, creators, and individual licenses. Resized copies retain their source licenses.
+[View the homepage screenshot](docs/homepage.webp). The five local WebP photographs depict Leh, Solang Valley, Palolem, Hawa Mahal, and the Alappuzha backwaters. The homepage's **Image credits** footer link links to the Wikimedia Commons originals, creators, and individual licenses. Resized copies retain their source licenses.
 
 ### Journey planner
 

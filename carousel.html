@@ -1,4 +1,21 @@
 <script>
+function setupRaahiHome() {
+const explore = document.querySelector('.home-explore');
+if (explore) explore.onclick = event => {
+  event.preventDefault();
+  document.querySelector('#destinations')?.scrollIntoView({behavior:'smooth', block:'start'});
+};
+document.querySelectorAll('.st-key-travel_home button').forEach(button => {
+  if (button.innerText.startsWith('Plan ') || button.closest('.st-key-mood_grid')) {
+    if (button.dataset.raahiNavigation) return;
+    button.dataset.raahiNavigation = 'true';
+    button.addEventListener('click', () => {
+      if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+      const main = document.querySelector('[data-testid="stMain"]');
+      if (main) main.scrollTop = 0;
+    }, {capture:true});
+  }
+});
 const root = document.querySelector('.st-key-discovery_grid');
 const track = root?.querySelector('[data-testid="stHorizontalBlock"]');
 if (track && !track.dataset.carouselReady) {
@@ -29,5 +46,28 @@ if (track && !track.dataset.carouselReady) {
   });
   ['pointerup','pointercancel','pointerleave'].forEach(name => track.addEventListener(name, () => start = null));
   track.querySelectorAll('img').forEach(image => image.draggable = false);
+}
+}
+setupRaahiHome();
+if (!window.raahiHomeObserver) {
+  window.raahiHomeObserver = new MutationObserver(setupRaahiHome);
+  window.raahiHomeObserver.observe(document.body, {childList:true, subtree:true});
+}
+if (!window.raahiPageObserver) {
+  let previous = null;
+  const syncPage = () => {
+    const page = document.querySelector('.planner-hero') ? 'planner' :
+                 document.querySelector('.st-key-travel_home') ? 'home' : null;
+    if (page && page !== previous) {
+      previous = page;
+      const main = document.querySelector('[data-testid="stMain"]');
+      if (main) {
+        main.scrollTop = 0;
+        requestAnimationFrame(() => { main.scrollTop = 0; });
+      }
+    }
+  };
+  window.raahiPageObserver = new MutationObserver(syncPage);
+  window.raahiPageObserver.observe(document.body, {childList:true, subtree:true});
 }
 </script>

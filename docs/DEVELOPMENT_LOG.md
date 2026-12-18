@@ -108,3 +108,7 @@ Set the cream canvas in the native Streamlit theme and removed page-dependent ca
 ### Destination carousel and navigation
 
 The discovery track includes Manali, Goa, Jaipur, Kerala, Udaipur, Varanasi, Kashmir, and Japan. Native overflow and scroll snapping support touch and trackpad scrolling, with lightweight arrow, keyboard, and mouse-drag handlers. The planner uses one stable page replacement container to prevent retained homepage content during navigation. Japan and Kashmir require a supported arrival city. Browsing does not submit a search. Four added Commons photos are resized locally, with source and license links in Photography credits.
+
+### Navigation and image attribution
+
+Moved detailed photo attribution to docs/IMAGE_CREDITS.md with an accessible footer link. Explore now scrolls without setting a URL fragment. Planner clicks clear any legacy fragment and reset the main scroll position, while the page slot is explicitly cleared when the view changes. The carousel retains its scrolling handlers and native destination buttons.

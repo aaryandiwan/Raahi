@@ -319,3 +319,12 @@ def test_native_theme_and_rerun_have_one_matching_canvas_style():
         widget(app, label).click().run()
         sheets = [item.proto.body for item in app.get("html") if 'var(--background-color, #f8f5ef)' in item.proto.body]
         assert len(sheets) == 1
+
+
+def test_home_credits_are_an_unobtrusive_document_link():
+    from pathlib import Path
+    app = AppTest.from_file("app.py").run()
+    assert not any(panel.label == "Photography credits" for panel in app.expander)
+    assert any("IMAGE_CREDITS.md" in item.value for item in app.caption)
+    credits = Path("docs/IMAGE_CREDITS.md").read_text(encoding="utf-8")
+    assert "Simon-and-you" in credits and "CC BY-SA 3.0" in credits

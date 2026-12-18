@@ -525,8 +525,12 @@ def render_page() -> None:
 
 
 def main() -> None:
-    # Replace the entire previous page in one stable slot during navigation.
-    with st.empty().container():
+    page = st.session_state.get("page", "home")
+    slot = st.empty()
+    if st.session_state.get("rendered_page") != page:
+        slot.empty()
+        st.session_state.rendered_page = page
+    with slot.container():
         render_page()
 
 
