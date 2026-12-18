@@ -1,12 +1,15 @@
 """Local catalog lookups exposed as LangChain tools."""
 
 import json
+from datetime import date
 from functools import cache
 from pathlib import Path
 
 from langchain_core.tools import tool
 
+from raahi.locations import find_places
 from raahi.models import TravelOption, canonical_city
+from raahi.sample_flights import generated_flights, seats_for
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 FILES = {"flight": "flights.json", "train": "trains.json", "bus": "buses.json"}
@@ -31,9 +34,37 @@ def _find(mode: str, source: str, destination: str, budget: int | None) -> dict:
 
 
 @tool
-def search_flights(source: str, destination: str, budget: int | None = None) -> dict:
-    """Search illustrative flights for a directed route with an optional INR budget."""
-    return _find("flight", source, destination, budget)
+def search_flights(
+    source: str, destination: str, budget: int | None = None, travel_date: date | None = None,
+) -> dict:
+    """Find simulated flight services, fares and seat counts for a route and date."""
+    if travel_date is None:
+        return _find("flight", source, destination, budget)
+    origins, destinations = find_places(source), find_places(destination)
+    if len(origins) != 1 or len(destinations) != 1:
+        return {"matching": 0, "options": []}
+    origin, target = origins[0], destinations[0]
+    route = f"{origin.label}|{target.label}"
+    fixtures = [
+        option for option in load_catalog("flight")
+        if origin.country_code == target.country_code == "IN"
+        and option.source == origin.name and option.destination == target.name
+    ]
+    if fixtures:
+        options = [
+            row.model_copy(update={
+                "service_date": travel_date,
+                "available_seats": seats_for(route, row.option_id, travel_date, minimum=1 if index == 0 else 0),
+                "itinerary": "Sample domestic service",
+            })
+            for index, row in enumerate(fixtures)
+        ]
+    else:
+        options = generated_flights(origin, target, travel_date)
+    return {
+        "matching": len(options),
+        "options": [row.model_dump(mode="json") for row in options if budget is None or row.price <= budget],
+    }
 
 
 @tool

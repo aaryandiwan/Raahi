@@ -16,7 +16,7 @@ def duration(minutes: int) -> str:
 
 def start_search(request: str, provider: str, key: str) -> None:
     for field in ("result", "graph", "thread", "selected", "approved", "booking_warning",
-                  "booking_date", "clarify_source", "clarify_destination", "transport_choice", "search_date", "transport_warning"):
+                  "booking_date", "clarify_source", "clarify_destination", "transport_choice", "search_date", "transport_warning", "flight_date", "clarify_date"):
         st.session_state.pop(field, None)
     if provider == "Google Gemini" and not key:
         st.session_state.result = {"error": "Enter a Gemini API key or configure GEMINI_API_KEY."}
@@ -56,6 +56,8 @@ def clarify_route(result: dict) -> None:
                 st.text_input(label, value="", placeholder="City, state or country", key=key)
                 if name := result["intent"].get(field):
                     st.caption(f"Couldn't match “{name}”. Try a nearby city or include its state or country.")
+        if "flight" in result["intent"]["modes"] and not result["intent"]["travel_date"]:
+            st.date_input("Departure date", value=None, min_value=today_ist(), key="clarify_date")
         st.form_submit_button("Continue", on_click=continue_search)
 
 
@@ -66,7 +68,10 @@ def continue_search() -> None:
         for field in result["city_questions"]
     }
     if all(answers.values()):
-        run_search({"request": result["request"], "intent": {**result["intent"], **answers}})
+        intent = {**result["intent"], **answers}
+        if date := st.session_state.get("clarify_date"):
+            intent["travel_date"] = intent["travel_date"] or date.isoformat()
+        run_search({"request": result["request"], "intent": intent})
 
 
 MODE_LABELS = {"flight": "Flight", "train": "Train", "bus": "Bus", "compare": "Compare all suggested modes"}
@@ -109,6 +114,20 @@ def continue_transport() -> None:
     run_search({"request": result["request"], "intent": intent})
 
 
+def ask_flight_date(result: dict) -> None:
+    intent = result["intent"]
+    st.subheader("When would you like to fly?")
+    st.write(f"{intent['source']} → {intent['destination']}")
+    with st.form("flight_date_form"):
+        date = st.date_input("Departure date", value=None, min_value=today_ist(), key="flight_date")
+        submitted = st.form_submit_button("Show sample flights", type="primary")
+    if submitted and not date:
+        st.warning("Choose a departure date to see sample flights.")
+    elif submitted:
+        run_search({"request": result["request"], "intent": {**intent, "travel_date": date.isoformat()}})
+        st.rerun()
+
+
 def resume_booking(approved: bool) -> None:
     result = st.session_state.result
     if not result.get("__interrupt__"):
@@ -137,6 +156,9 @@ def show_results(result: dict) -> None:
     if result.get("transport_choices"):
         ask_transport(result)
         return
+    if result.get("needs_date"):
+        ask_flight_date(result)
+        return
     if result.get("error"):
         st.error(result["error"])
     if not result.get("trace"):
@@ -146,15 +168,6 @@ def show_results(result: dict) -> None:
         st.caption(f"{trip['source_label']} → {trip['destination_label']}")
         if trip["travel_date"]:
             st.write(f"Travel date · {trip['travel_date']}")
-        elif result.get("ticket_links"):
-            st.caption("Flexible date. Choose a travel date on the ticket search site.")
-    if result.get("ticket_links"):
-        st.markdown("#### Check current fares and seats")
-        st.caption("Search opens a travel site. Confirm the date, price, and availability there.")
-        for link in sorted(result["ticket_links"], key=lambda link: link["mode"]):
-            st.link_button(link["label"], link["url"])
-            if link.get("provider_url"):
-                st.caption(f"Operator site · [{link['provider_name']}]({link['provider_url']})")
     st.caption(f"Search ran with {st.session_state.provider_used}.")
     with st.expander("Agent execution trace"):
         for item in result["trace"]:
@@ -164,29 +177,41 @@ def show_results(result: dict) -> None:
 
     if "ranked" not in result:
         return
-    st.markdown("#### Sample fares")
-    st.caption("Illustrative INR fares and local departure times. Sample rows are independent of the date.")
+    st.markdown("#### Sample tickets")
+    st.caption("Simulated fares, schedules, and seat counts in Raahi. Prices are in INR.")
     if not result["ranked"]:
-        st.info("No sample fares matched. Use the ticket search above to check this trip.")
+        message = result["trace"][-1]["detail"]
+        st.info(message + " Try another mode or adjust your search.")
         return
-    date_col, budget_col, count_col = st.columns(3)
-    date_col.metric("Travel date", trip["travel_date"] or "Flexible")
-    budget = trip["budget"]
-    budget_col.metric("Budget", f"₹{budget:,}" if budget is not None else "Any budget")
-    count_col.metric("Sample options within budget" if budget is not None else "Sample options", len(result["ranked"]))
-    rec = result["recommendation"]
-    st.success(f"**Recommended · {rec['option_id']}**  \n{rec['explanation']}  \n_{rec['method']}_")
-    by_id = {row["option_id"]: row for row in result["ranked"]}
-    st.dataframe(
-        [
-            {"Option": row["option_id"], "Mode": row["mode"].title(), "Operator": row["operator"],
-             "Class": row["category"], "Departs (local)": row["departure"],
-             "Duration (min)": row["duration_minutes"], "Fare (₹)": row["price"]}
-            for row in by_id.values()
-        ],
-        hide_index=True,
-        width="stretch",
-    )
+
+    flight_search = "flight" in trip["modes"]
+    if cheapest := result.get("cheapest_flight"):
+        st.success(
+            f"**Cheapest available sample flight · ₹{cheapest['price']:,}**  \n"
+            f"{cheapest['operator']} · Departs {cheapest['departure']} local · "
+            f"{duration(cheapest['duration_minutes'])} · {cheapest['itinerary']}"
+        )
+    if rec := result.get("recommendation"):
+        if not cheapest or cheapest["option_id"] != rec["option_id"]:
+            st.success(f"**Recommended · {rec['option_id']}**  \n{rec['explanation']}  \n_{rec['method']}_")
+    else:
+        st.info("All matching sample flights are sold out for this date in the simulation.")
+    if trip["budget"] is not None:
+        st.metric("Budget", f"₹{trip['budget']:,}")
+
+    rows = []
+    for row in result["ranked"]:
+        display = {"Option": row["option_id"], "Mode": row["mode"].title(),
+                   "Service": row["operator"], "Departs (local)": row["departure"],
+                   "Duration": duration(row["duration_minutes"]), "Fare (₹)": row["price"]}
+        if flight_search:
+            display["Itinerary"] = row["itinerary"] or "—"
+            seats = row["available_seats"]
+            display["Sample availability"] = "—" if seats is None else (f"{seats} seats" if seats else "Sold out")
+        rows.append(display)
+    st.dataframe(rows, hide_index=True, width="stretch")
+    by_id = {row["option_id"]: row for row in result["ranked"] if row["available_seats"] != 0}
+
     if result.get("__interrupt__"):
         st.subheader("Simulate a booking")
         with st.form("booking"):
@@ -218,7 +243,7 @@ def show_results(result: dict) -> None:
 
 def reset_search() -> None:
     for field in ("request", "result", "graph", "thread", "selected", "approved",
-                  "provider_used", "booking_warning", "booking_date", "clarify_source", "clarify_destination", "transport_choice", "search_date", "transport_warning"):
+                  "provider_used", "booking_warning", "booking_date", "clarify_source", "clarify_destination", "transport_choice", "search_date", "transport_warning", "flight_date", "clarify_date"):
         st.session_state.pop(field, None)
 
 
@@ -227,7 +252,7 @@ def main() -> None:
     st.title("Raahi")
     st.subheader("Multi-Agent Travel Planning Assistant")
     st.markdown("*Many agents. One journey.*")
-    st.write("Tell Raahi where you want to go. Compare travel modes and open ticket searches for your trip.")
+    st.write("Tell Raahi where you want to go. Find and compare sample tickets for your trip right here.")
     configured_key = gemini_key()
     with st.sidebar:
         st.header("Settings")
@@ -245,7 +270,7 @@ def main() -> None:
 
     with st.form("search"):
         request = st.text_area(
-            "Where would you like to go?", value="I want to go to Bangalore from Patna", max_chars=1200, key="request",
+            "Where would you like to go?", value="Suggest me flight tickets from Patna to Italy", max_chars=1200, key="request",
             help="Start with a route or destination. Add a date, budget, or transport preference if you have one.",
         )
         search = st.form_submit_button("Plan my trip", type="primary")

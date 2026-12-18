@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
 
-from raahi.locations import city_near_words, find_places
+from raahi.locations import city_near_words, country_places, find_places
 from raahi.models import Intent, RecommendationChoice, today_ist
 
 Extract = Callable[[str], Intent]
@@ -68,6 +68,7 @@ def gemini_functions(key: str) -> tuple[Extract, Choose]:
             "Resolve clear relative dates and use the next occurrence for dates without a year. "
             "Preserve explicit past dates. For impossible dates preserve the invalid values for validation. "
             "Accept casual English and Hinglish. Preserve stated state and country qualifiers. "
+            "If the user gives only a country for an endpoint, preserve that country and leave the choice of city to them. "
             "Use only an explicitly stated budget in whole INR and only explicit transport preferences. "
             "Set compare_all true only when the user expressly asks to compare across modes.",
             request,
@@ -106,7 +107,7 @@ def _demo_route(request: str) -> tuple[str | None, str | None]:
     split = re.split(r"\bse\b\s+|\s*→\s*", request, maxsplit=1, flags=re.I)
     if len(split) == 2:
         return city_near_words(split[0], at_end=True), city_near_words(split[1])
-    if find_places(request):
+    if find_places(request) or country_places(request):
         return None, request
     return None, city_near_words(request, at_end=True) or city_near_words(request)
 

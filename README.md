@@ -3,16 +3,16 @@
 
 *Many agents. One journey.*
 
-Raahi turns a one-way travel request into a guided search. Describe where you want to go in plain English or common Hinglish, pick a suggested transport mode, and open a ticket search for your route and date.
+Raahi turns a one-way travel request into a guided search. Describe where you want to go in plain English or common Hinglish, pick a suggested transport mode, and compare sample tickets directly in Raahi.
 
-Live fares and seat availability are checked on the external ticket sites. Raahi prepares the searches and shows separately labeled INR sample fares for selected Indian routes. Only a sample option can enter Raahi’s simulated booking flow.
+Raahi uses **simulated schedules, fares, and seat counts**. The Flight Agent finds sample services for the selected date and the Comparison Agent highlights the cheapest sample flight with simulated seats. The results and simulated booking flow stay inside the app.
 
 ### How it works
 
 ```mermaid
 flowchart LR
     A[Streamlit request] --> S[Gemini supervisor or offline parser]
-    S -->|Missing city or mode| Q[Ask a follow-up]
+    S -->|Missing city, mode, or flight date| Q[Ask a follow-up]
     Q -->|Use saved trip details| S
     S -->|Selected modes| F[Flight search]
     S -->|Requested modes| T[Train search]
@@ -20,14 +20,14 @@ flowchart LR
     F --> C[Compare affordable results]
     T --> C
     B --> C
-    C --> L[Show date-aware ticket links]
+    C --> L[Show sample tickets in Raahi]
     C -->|Sample fares| H[Booking interrupt]
     H -->|Select and approve| R[Simulated reference]
     H -->|Decline| X[End]
 ```
 
 - **Supervisor** resolves cities and asks for unclear locations or a transport choice. Long international trips typically suggest flight. Regional trips can offer rail and bus.
-- **Flight, Train, and Bus** prepare mode-specific ticket search links and check local sample catalogs when applicable. Only the selected workers run, in parallel when multiple modes are selected.
+- **Flight, Train, and Bus** run dedicated local tools. Flight searches use published sample profiles to simulate service by date. Train and bus use local sample catalogs. Only the selected workers run, in parallel when multiple modes are selected.
 - **Comparison** ranks retrieved options. For balanced journeys, Gemini can select an ID from a shortlist. Python writes the explanation using catalog values and falls back to deterministic scoring if the model fails.
 - **Booking** pauses the graph via an interrupt and resumes only when the user submits a booking decision. An approved, valid selection generates one simulated reference in that search session.
 
@@ -45,8 +45,9 @@ python -m venv .venv
 
 Use **Offline demo** to run without credentials. This mode uses a rule-based parser for common route, date, and budget phrasing. For **Google Gemini**, enter a key in the masked sidebar field or copy `.env.example` to `.env` and set `GEMINI_API_KEY`. `GOOGLE_API_KEY` is also supported. Set `GEMINI_MODEL` to override the default. The Gemini mode sends the travel request to Google's API and can send a shortlist of prices and durations for balanced recommendations.
 
-Start with a route, a destination, or a longer request. Raahi asks for missing or ambiguous cities, then asks how you want to travel if you haven’t already said. A date and budget are optional for exploring. Enter the date for a date-specific ticket search.
+Start with a route, a destination, or a longer request. Raahi asks for missing or ambiguous cities, then asks how you want to travel if you haven’t already said. A flight search asks for its departure date before dispatch. Your budget is optional.
 
+- “Suggest me flight tickets from Patna to Italy”
 - “I want to go to Bangalore from Patna on December 25th 2027”
 - “Patna se Bangalore jaana hai 25 December 2027 ko”
 - “Patna to London on 2027-12-25”
@@ -55,11 +56,11 @@ Start with a route, a destination, or a longer request. Raahi asks for missing o
 - “Travel from New Delhi to Bangalore on 2027-12-25 with a budget of INR 3000. Cheapest train only.”
 - “Travel from Mumbai to Bengaluru on 2027-12-25 with a budget of INR 5000. Fastest option.”
 
-The offline [GeoNames](https://www.geonames.org/export/) index covers 36,343 places across the six inhabited continents, with smaller places included for India. Use state or country qualifiers for names such as Springfield, Illinois. Sample fares cover nine Indian route directions, including Patna ↔ Bengaluru. Geographic coverage is independent of provider ticket coverage.
+The offline [GeoNames](https://www.geonames.org/export/) index covers 36,343 places across the six inhabited continents, with smaller places included for India. Use state or country qualifiers for names such as Springfield, Illinois. The fixed domestic catalogs cover nine route directions, including Patna ↔ Bengaluru. The Flight Agent uses synthetic service profiles for city pairs beyond that catalog.
 
 ### Demo screenshot
 
-![Raahi displaying a Patna to Bengaluru train search link and sample fares after the user selects Train](docs/demo.png)
+![Raahi showing Patna to Rome sample flights, simulated seats, and the cheapest fare in the results](docs/demo.png)
 
 ### Test
 
@@ -77,7 +78,7 @@ app.py                    Streamlit interface and search session
 raahi/models.py           Structured input, validated trip, travel option
 raahi/providers.py        Gemini adapter and offline parser
 raahi/locations.py        Offline city lookup and mode suggestions
-raahi/ticket_links.py     Date-aware external ticket searches
+raahi/sample_flights.py   Synthetic schedules and seat counts by travel date
 raahi/travel_tools.py     Flight, train, and bus tools
 raahi/workflow.py         Agents, graph, and booking interrupt
 data/                     Synthetic JSON catalogs
@@ -91,4 +92,4 @@ docs/                     Architecture, development journal, interview guide
 
 ### Limitations and next steps
 
-City matching is limited to the bundled index. Transport suggestions use geography and distance and do not verify service. Rail and bus links may open a provider search or a search engine with the route and date in the query. In-app live inventory would require an authorized travel data provider. One-way searches and simulated bookings are scoped to the active session.
+City matching is limited to the bundled index. Transport suggestions use geography and distance and do not verify service. Flight names, fares, times, and seat counts are simulations. Train and bus fixtures are illustrative and date-independent. Live inventory would require an authorized travel data provider. One-way searches and simulated bookings are scoped to the active session.

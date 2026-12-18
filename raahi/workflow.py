@@ -9,10 +9,9 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
-from raahi.locations import find_places, suggested_transport
+from raahi.locations import country_places, find_places, suggested_transport
 from raahi.models import Intent, MODES, RecommendationChoice, TravelOption, Trip, validate_date, validate_trip
 from raahi.providers import Choose, Extract, ProviderError
-from raahi.ticket_links import ticket_link
 from raahi.travel_tools import SEARCH_TOOLS
 
 
@@ -28,13 +27,14 @@ class State(TypedDict, total=False):
     city_questions: dict[str, list[str]]
     transport_choices: list[str]
     routing_note: str
-    ticket_links: Annotated[list[dict], add]
+    needs_date: bool
     trip: dict
     options: Annotated[list[dict], add]
     trace: Annotated[list[Event], add]
     error: str
     ranked: list[dict]
     recommendation: dict
+    cheapest_flight: dict
     booking: dict
 
 
@@ -65,7 +65,7 @@ def supervise(state: State, extract: Extract) -> dict:
         if len(matches) == 1:
             cities[field] = matches[0]
         else:
-            questions[field] = [city.label for city in matches]
+            questions[field] = [city.label for city in (matches or country_places(name))]
     if questions:
         question = "Confirm departure and destination cities." if len(questions) == 2 else (
             "Where are you leaving from?" if "source" in questions else "Where would you like to go?"
@@ -91,6 +91,13 @@ def supervise(state: State, extract: Extract) -> dict:
             "intent": intent.model_copy(update={"source": source.label, "destination": destination.label}).model_dump(),
             "trace": [event("Supervisor", "Needs input", "Waiting for your transport choice.")],
         }
+    if "flight" in selected and trip.travel_date is None:
+        return {
+            "needs_date": True,
+            "intent": intent.model_copy(update={"source": source.label, "destination": destination.label,
+                                                 "modes": selected}).model_dump(),
+            "trace": [event("Supervisor", "Needs input", "Waiting for the flight departure date.")],
+        }
     modes = ", ".join(trip.modes)
     detail = f"Validated {trip.source} → {trip.destination}. Dispatched {modes} searches."
     return {"trip": trip.model_dump(mode="json"), "trace": [event("Supervisor", "Completed", detail)]}
@@ -104,30 +111,38 @@ def search_worker(state: State, mode: str) -> dict:
     trip = Trip.model_validate(state["trip"])
     tool = SEARCH_TOOLS[mode]
     label = mode.title()
-    links = [ticket_link(mode, trip)]
-    if trip.source_country != "IN" or trip.destination_country != "IN":
-        return {"ticket_links": links, "trace": [
-            event(label, "Completed", "Prepared a ticket search link for the requested route.")
-        ]}
+    if mode == "flight":
+        args = {"source": trip.source_label, "destination": trip.destination_label,
+                "budget": trip.budget, "travel_date": trip.travel_date.isoformat()}
+    elif trip.source_country == trip.destination_country == "IN":
+        args = {"source": trip.source, "destination": trip.destination, "budget": trip.budget}
+    else:
+        return {"trace": [event(label, "No sample fares", "The sample catalog has no service for this route.")]}
     try:
-        result = tool.invoke({"source": trip.source, "destination": trip.destination, "budget": trip.budget})
+        result = tool.invoke(args)
     except (OSError, ValueError):
-        detail = f"{tool.name} could not read its sample catalog."
-        return {"ticket_links": links, "trace": [event(label, "Failed", detail)]}
+        return {"trace": [event(label, "Failed", f"{tool.name} could not load its sample data.")]}
     count = len(result["options"])
     filter_note = " within budget" if trip.budget is not None else ""
-    detail = f"{tool.name} returned {count}{filter_note} from {result['matching']} route matches."
-    return {"options": result["options"], "ticket_links": links,
-            "trace": [event(label, "Completed", detail + " Prepared a ticket search link.")]}
+    detail = f"{tool.name} returned {count} sample services{filter_note} from {result['matching']} route matches."
+    if mode == "flight":
+        detail += f" Checked simulated seats for {trip.travel_date.isoformat()}."
+    return {"options": result["options"], "trace": [event(label, "Completed", detail)]}
 
 
 def compare(state: State, choose: Choose | None) -> dict:
     trip = Trip.model_validate(state["trip"])
-    options = [TravelOption.model_validate(row) for row in state.get("options", [])]
+    all_options = [TravelOption.model_validate(row) for row in state.get("options", [])]
+    options = [item for item in all_options if item.available_seats != 0]
+    unavailable = sorted((item for item in all_options if item.available_seats == 0),
+                         key=lambda item: (item.departure, item.option_id))
     if not options:
         message = ("The sample search returned no fares within your budget." if trip.budget is not None
                    else "There are no sample schedules for the selected route and modes.")
-        return {"ranked": [], "trace": [event("Comparison", "No sample fares", message)]}
+        if unavailable:
+            message = "All matching sample flights are sold out in the simulation."
+        return {"ranked": [item.model_dump(mode="json") for item in unavailable],
+                "trace": [event("Comparison", "No available options", message)]}
 
     cheapest = min(options, key=lambda item: (item.price, item.duration_minutes, item.option_id))
     fastest = min(options, key=lambda item: (item.duration_minutes, item.price, item.option_id))
@@ -136,10 +151,11 @@ def compare(state: State, choose: Choose | None) -> dict:
         item.price / cheapest.price + item.duration_minutes / fastest.duration_minutes,
         item.price, item.option_id,
     ))
-    best = {"fastest": fastest, "cheapest": cheapest, "balanced": ordered[0]}[trip.priority]
-    method = {"fastest": "Shortest duration", "cheapest": "Lowest fare", "balanced": "Balanced score"}[trip.priority]
+    priority = "cheapest" if trip.modes == ["flight"] and trip.priority == "balanced" else trip.priority
+    best = {"fastest": fastest, "cheapest": cheapest, "balanced": ordered[0]}[priority]
+    method = {"fastest": "Shortest duration", "cheapest": "Lowest fare", "balanced": "Balanced score"}[priority]
     status = "Completed"
-    if trip.priority == "balanced" and choose is not None and cheapest != fastest:
+    if priority == "balanced" and choose is not None and cheapest != fastest:
         candidates = {item.option_id: item for item in (best, cheapest, fastest)}
         try:
             choice = RecommendationChoice.model_validate(choose([
@@ -167,8 +183,12 @@ def compare(state: State, choose: Choose | None) -> dict:
     detail = f"Compared {len(options)} affordable options. {method}."
     if status == "Fallback":
         detail += " Gemini selection was unavailable or invalid."
+    flight_options = [item for item in options if item.mode == "flight"]
+    cheapest_flight = min(flight_options, key=lambda item: (item.price, item.departure, item.option_id), default=None)
     return {
-        "ranked": [item.model_dump() for item in [best] + [item for item in ordered if item != best]],
+        "ranked": [item.model_dump(mode="json")
+                   for item in [best] + [item for item in ordered if item != best] + unavailable],
+        "cheapest_flight": cheapest_flight.model_dump(mode="json") if cheapest_flight else {},
         "recommendation": {
             "option_id": best.option_id, "method": method,
             "explanation": f"{best.operator} · ₹{best.price:,} · {duration}. {explanation}",
@@ -178,7 +198,7 @@ def compare(state: State, choose: Choose | None) -> dict:
 
 
 def book(state: State, config: RunnableConfig) -> dict:
-    options = {row["option_id"]: row for row in state["ranked"]}
+    options = {row["option_id"]: row for row in state["ranked"] if row.get("available_seats") != 0}
     decision = interrupt({
         "message": "Select an option and explicitly authorize the simulated booking.",
         "option_ids": list(options),
@@ -213,7 +233,7 @@ def build_graph(extract: Extract, choose: Choose | None = None):
     graph.add_conditional_edges("supervisor", route_searches, [*MODES, END])
     graph.add_node("comparison", lambda state: compare(state, choose))
     graph.add_conditional_edges(
-        "comparison", lambda state: "booking" if state.get("ranked") else END, [END, "booking"]
+        "comparison", lambda state: "booking" if state.get("recommendation") else END, [END, "booking"]
     )
     graph.add_node("booking", book)
     graph.add_edge("booking", END)

@@ -63,6 +63,9 @@ class TravelOption(BaseModel):
     duration_minutes: int = Field(gt=0)
     price: int = Field(gt=0)
     category: str
+    service_date: date | None = None
+    available_seats: int | None = Field(default=None, ge=0)
+    itinerary: str | None = None
 
 
 class RecommendationChoice(BaseModel):

@@ -6,9 +6,9 @@ Raahi is a multi-agent travel planning proof of concept. I can enter a route, da
 
 ## Two-minute technical walkthrough
 
-The supervisor uses Gemini through LangChain to produce a Pydantic intent. Python checks that the fields make sense, standardizes names such as Bombay to Mumbai, and rejects unsupported directions. LangGraph uses the validated mode list to choose which workers to run. Each worker invokes a dedicated local JSON search tool. The graph uses list reducers to collect search results and trace events from parallel workers.
+The supervisor uses Gemini through LangChain to produce a Pydantic intent. Python checks that the fields make sense, standardizes names such as Bombay to Mumbai and asks for a city when given a country. LangGraph uses the validated mode list to choose which workers to run. Each worker invokes a dedicated local tool. The Flight Agent returns dated simulated services with prices, departure times, and seat counts. The graph uses list reducers to collect search results and trace events from parallel workers.
 
-The comparison stage sorts affordable options using cost and duration. If I ask for the cheapest or fastest, ranking is entirely deterministic. For a balanced Gemini search, the model chooses an ID from an existing shortlist. Python rejects unknown IDs and builds the comparison text from the same data shown in the table. The offline demo uses its own parser and deterministic ranking.
+The comparison stage sorts affordable options using cost and duration. If I ask for the cheapest or fastest, ranking is entirely deterministic. Flight-only searches default to the cheapest available sample flight. For a balanced Gemini search, the model chooses an ID from an existing shortlist. Python rejects unknown IDs and builds the comparison text from the same data shown in the table. The offline demo uses its own parser and deterministic ranking.
 
 Booking illustrates human-in-the-loop. LangGraph pauses while I review the comparison, select a row, and enable the approval checkbox. Streamlit resumes the same thread with that decision. The booking node validates it and issues a reference for the simulation. In-memory checkpoints and synthetic fixtures keep this a small, reproducible demo.
 
@@ -19,7 +19,7 @@ Booking illustrates human-in-the-loop. LangGraph pauses while I review the compa
 | `app.py` | `main` builds the forms. `start_search` accepts the request and provider, builds the graph, and keeps its result/config in session state. `show_results` presents the trace, table, and approval. `resume_booking` forwards a confirmed decision to the pending thread. |
 | `raahi/models.py` | `Intent` represents extracted fields. `validate_trip` checks and converts them into a `Trip`. `TravelOption` validates each catalog row. `canonical_city` maps case-insensitive names and aliases to catalog names. |
 | `raahi/providers.py` | `gemini_key` loads environment configuration. `gemini_functions` returns two callable adapters for extraction and selection. `_invoke` maps provider failures to safe UI messages. `demo_extract` returns the same intent type from simpler request text. |
-| `raahi/travel_tools.py` | `search_flights`, `search_trains`, and `search_buses` accept two city names and budget. They use `load_catalog` to validate JSON and return the matching count and affordable rows. |
+| `raahi/travel_tools.py` | `search_flights`, `search_trains`, and `search_buses` accept two city names and an optional budget. Flight also accepts a date and uses `generated_flights` and `seats_for` for dated synthetic availability. Train and bus read JSON through `load_catalog`. |
 | `raahi/workflow.py` | `build_graph` compiles a shared `State`. `supervise` and `route_searches` control dispatch. `search_worker` invokes a tool. `compare` selects and explains a recommendation. `book` pauses and validates the user's decision. |
 | `data/` | Flights, trains, and buses are stored in one file each. IDs let ranking, selection, and booking refer to the same rows. |
 | `tests/` | Pytest checks each route and failure path with simulated provider responses. Streamlit AppTest submits the real forms programmatically. |
@@ -40,7 +40,7 @@ Booking illustrates human-in-the-loop. LangGraph pauses while I review the compa
 4. **Why LangGraph?** It gives us explicit nodes, conditional edges, state reducers, and a checkpoint that can pause for approval.
 5. **Why LangChain?** It provides the Gemini chat adapter, schema-controlled responses, and the structured runtime interface for the local tools.
 6. **How does Gemini work here?** It extracts intent and can choose one existing ID for a balanced recommendation. A Pydantic schema defines each response.
-7. **How are the tools called?** Each worker calls its own decorated tool through `.invoke()` with validated route and budget inputs. The tool reads the matching local JSON.
+7. **How are the tools called?** Each worker calls its own decorated tool through `.invoke()` with validated route and budget inputs. The tool reads matching fixtures or generates dated synthetic flights using the local profiles.
 8. **How does routing work?** The mode list determines the node names returned by `route_searches`. If a request leaves the mode open, the supervisor asks the user before searching. The suggested modes depend on the cities and journey distance.
 9. **How do workers communicate?** Each returns a partial update. LangGraph merges results and trace lists through reducers so the comparison sees all results.
 10. **Where does the graph end?** Validation failure terminates after the supervisor, no results terminate after comparison, and a booking decision terminates after the booking node.
@@ -52,12 +52,12 @@ Booking illustrates human-in-the-loop. LangGraph pauses while I review the compa
 16. **What happens when Gemini fails?** Extraction errors stop with feedback. If balanced selection fails, the graph uses its calculated choice.
 17. **How do you verify the project?** Pytest checks actual graph paths and tool output. mocks control model responses. AppTest drives search, selection, approval, and reset.
 18. **What would you change before scaling?** Add durable checkpoint storage, measure parsing quality and latency, introduce stronger request limits, and grow the catalog or connect an authorized data source.
-19. **What can the current app do?** It compares synthetic one-way schedule samples for nine Indian route directions and prepares worldwide external ticket searches, all independent of the requested date, and issues simulated references.
+19. **What can the current app do?** It compares synthetic one-way schedule samples for nine Indian route directions, simulates dated flight availability worldwide, and issues simulated references.
 
 ## Demo script
 
 1. Open the app and select **Offline demo** for a repeatable run, or **Google Gemini** if a working key is available.
-2. Submit the default Patna-to-Bengaluru request and pick a date and Train. Show that only the train worker runs, then point out the external ticket link and the separate sample fares. Repeat with Patna to London to show the flight recommendation.
+2. Submit the default Patna-to-Italy request. Choose Rome and a departure date, then show the cheapest sample flight, the full flight table, and the actual Flight Agent trace.
 3. Click **Confirm simulation** before selecting and approving to show the guard. Then select the recommended option, check approval, and show the reference.
 4. Reset and enter “Cheapest train to Delhi under ₹3,000.” Choose Patna when asked for a departure city. Show that the trace contains one search worker.
 

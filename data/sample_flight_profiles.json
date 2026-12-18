@@ -1,0 +1,6 @@
+[
+  {"id": "G1", "operator": "Sample Saver", "departure": "06:45", "weekdays": [0, 1, 2, 3, 4, 5, 6], "fare_factor": 1.0, "extra_minutes": 175, "seat_floor": 1},
+  {"id": "G2", "operator": "Sample Express", "departure": "11:20", "weekdays": [0, 1, 2, 3, 4, 5, 6], "fare_factor": 1.24, "extra_minutes": 65, "seat_floor": 0},
+  {"id": "G3", "operator": "Sample Evening", "departure": "19:10", "weekdays": [0, 2, 4, 5, 6], "fare_factor": 1.12, "extra_minutes": 120, "seat_floor": 0},
+  {"id": "G4", "operator": "Sample Overnight", "departure": "22:35", "weekdays": [1, 3, 5, 6], "fare_factor": 1.08, "extra_minutes": 155, "seat_floor": 0}
+]

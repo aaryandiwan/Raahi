@@ -99,6 +99,23 @@ def find_places(value: str) -> list[Place]:
     return matches[:12]
 
 
+@cache
+def _countries() -> dict[str, list[Place]]:
+    groups = defaultdict(set)
+    for places in _places().values():
+        for place in places:
+            groups[_key(place.country)].add(place)
+            groups[_key(place.country_code)].add(place)
+    return {country: sorted(places, key=lambda place: (-place.population, place.name, place.label))
+            for country, places in groups.items()}
+
+
+def country_places(value: str) -> list[Place]:
+    """Offer a short list of populated places when a country is provided."""
+    key = _key(value)
+    return _countries().get(QUALIFIER_ALIASES.get(key, key), [])[:8]
+
+
 def city_near_words(value: str, *, at_end: bool = False) -> str | None:
     """Find a city at the start or end of a phrase, dropping surrounding prose."""
     words = re.findall(r"[^\W\d_]+(?:['’-][^\W\d_]+)*[,]?", value)

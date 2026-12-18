@@ -33,3 +33,9 @@
 - Added city disambiguation and a transport follow-up. The supervisor preserves city and date while waiting for the user. The workers only start after the user specifies a mode or explicitly asks for comparison.
 - Added Patna–Bengaluru sample flights, trains, and buses in both directions. International and other routes get public ticket links even if there are no sample rows. Those links include the date when provided. No live fares or seat counts are ingested by Raahi.
 - Ran `python -m pytest -q --tb=short` with 35 passes in 5.42 seconds. Chrome verified the transport prompt, train-only Patna-to-Bengaluru results and links, then the flight-only suggestion and dated Google Flights link for Patna to London. Updated the demo screenshot from the real domestic flow.
+
+### In-app sample flight inventory
+
+- Replaced the external ticket links with date-specific sample flights in the Flight Agent. Added country-to-city clarification and an inline departure-date prompt. The sample simulator uses local weekday profiles, distance-based fares, and stable per-date seat counts.
+- Comparison highlights the cheapest available sample flight and displays sold-out rows in the table while excluding them from booking. Gemini remains optional for interpreting natural language and balanced comparisons.
+- Ran 39 passing tests in 7.48 seconds. Chrome verified Patna to Italy, selecting Rome, and viewing the January 15, 2027 fares and seat counts in Raahi. The cheapest displayed sample was ₹37,950 at 06:45 local via Delhi. Captured the updated real screenshot.

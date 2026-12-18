@@ -1,6 +1,5 @@
 from datetime import timedelta
 from unittest.mock import Mock
-from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from langgraph.types import Command
@@ -193,12 +192,9 @@ def test_unspecified_transport_waits_then_dispatches_only_the_selected_worker(qu
     )
     assert [row["agent"] for row in result["trace"]] == ["Supervisor", "Train", "Comparison"]
     assert result["ranked"]
-    link = result["ticket_links"][0]
-    assert link["mode"] == "train"
-    assert f"{year}-12-25" in parse_qs(urlsplit(link["url"]).query)["q"][0]
 
 
-def test_intercontinental_suggests_flight_and_reports_search_without_sample_inventory():
+def test_intercontinental_flight_returns_dated_simulated_inventory():
     graph, _, pending = run(f"I want to go to London from Patna on {DATE}")
     assert pending["transport_choices"] == ["flight"]
     result = graph.invoke(
@@ -206,22 +202,64 @@ def test_intercontinental_suggests_flight_and_reports_search_without_sample_inve
         {"configurable": {"thread_id": "selected-flight"}},
     )
     assert [row["agent"] for row in result["trace"]] == ["Supervisor", "Flight", "Comparison"]
-    assert result["ranked"] == []
-    assert "__interrupt__" not in result
-    link = result["ticket_links"][0]
-    query = parse_qs(urlsplit(link["url"]).query)["q"][0]
-    assert urlsplit(link["url"]).path == "/travel/flights"
-    assert all(value in query for value in ["Patna", "London", DATE])
+    assert result["ranked"] and result["__interrupt__"]
+    for row in result["ranked"]:
+        assert row["source"] == "Patna"
+        assert row["destination"] == "London"
+        assert row["service_date"] == DATE
+        assert row["available_seats"] is not None
+    available = [row for row in result["ranked"] if row["available_seats"] > 0]
+    assert result["cheapest_flight"]["price"] == min(row["price"] for row in available)
     _, _, mismatched = run(f"Train to London from Patna on {DATE}")
     assert mismatched["transport_choices"] == ["flight"]
-    assert not mismatched["ticket_links"]
+    assert not mismatched["options"]
 
 
-def test_no_sample_fares_keeps_date_specific_ticket_search():
+def test_no_sample_fares_does_not_offer_a_booking():
     _, _, result = run(request("Bus only.", destination="Bangalore"))
     assert result["ranked"] == []
-    assert result["ticket_links"][0]["mode"] == "bus"
     assert "__interrupt__" not in result
+
+
+def test_patna_to_italy_prompts_for_city_and_flight_date():
+    graph, _, result = run("Suggest me flight tickets from Patna to Italy")
+    assert any(city.startswith("Rome,") for city in result["city_questions"]["destination"])
+    intent = {**result["intent"], "destination": "Rome, Lazio, Italy"}
+    pending = graph.invoke(
+        {"request": result["request"], "intent": intent},
+        {"configurable": {"thread_id": "city-confirmed"}},
+    )
+    assert pending["needs_date"]
+    assert [row["agent"] for row in pending["trace"]] == ["Supervisor"]
+    assert not pending["options"]
+    _, _, ready = run(f"Flight from Patna to Rome on {DATE}")
+    assert ready["cheapest_flight"]["available_seats"] > 0
+
+
+def test_flight_schedule_changes_by_weekday_and_stays_stable_on_repeat():
+    monday = today_ist() + timedelta(days=(7 - today_ist().weekday()) % 7)
+    tuesday = monday + timedelta(days=1)
+    args = {"source": "Patna", "destination": "Rome"}
+    first = search_flights.invoke({**args, "travel_date": monday.isoformat()})
+    repeat = search_flights.invoke({**args, "travel_date": monday.isoformat()})
+    next_day = search_flights.invoke({**args, "travel_date": tuesday.isoformat()})
+    assert first == repeat
+    assert {row["option_id"] for row in first["options"]} == {"G1", "G2", "G3"}
+    assert {row["option_id"] for row in next_day["options"]} == {"G1", "G2", "G4"}
+    assert all(row["service_date"] == tuesday.isoformat() for row in next_day["options"])
+
+
+def test_sold_out_flight_is_visible_but_not_recommended_or_bookable(monkeypatch):
+    def sample_seats(route, service_id, day, minimum):
+        return 0 if service_id == "G1" else 4
+
+    monkeypatch.setattr("raahi.sample_flights.seats_for", sample_seats)
+    graph, config, result = run(f"Flight from Patna to Rome on {DATE}")
+    assert result["cheapest_flight"]["option_id"] != "G1"
+    assert next(row for row in result["ranked"] if row["option_id"] == "G1")["available_seats"] == 0
+    assert "G1" not in result["__interrupt__"][0].value["option_ids"]
+    resumed = graph.invoke(Command(resume={"approved": True, "option_id": "G1"}), config)
+    assert "booking" not in resumed
 
 
 def test_place_coverage_and_state_disambiguation():
