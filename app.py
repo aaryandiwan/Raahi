@@ -443,7 +443,7 @@ def return_home() -> None:
 
 
 def render_page() -> None:
-    st.set_page_config(page_title="Raahi · Journey planner", page_icon="✈️", layout="wide")
+    st.set_page_config(page_title="Raahi · Journey planner", page_icon="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>", layout="wide")
     if not st.session_state.get("live_ui"):
         clear_results()
         st.session_state.live_ui = True
