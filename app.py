@@ -10,7 +10,8 @@ from langgraph.types import Command
 
 from raahi.agents.booking_agent import bookable_option, within_booking_budget
 from raahi.journey_times import fits_return, journey_times
-from raahi.live_inventory import LiveInventoryError, RAIL_CLASSES, train_quote
+from raahi.agents.train_agent import check_train_fare
+from raahi.live_inventory import LiveInventoryError, RAIL_CLASSES
 from raahi.locations import location_choices
 from raahi.models import CABINS, Cabin, Intent, Mode, today_ist
 from raahi.providers import demo_extract, gemini_functions, gemini_key
@@ -52,7 +53,8 @@ def run_search(intent: Intent | str) -> None:
 
 def clear_results() -> None:
     for field in ("result", "graph", "thread", "selected", "selected_return", "approved", "booking_warning",
-                  "clarify_source", "clarify_destination", "result_sort", "seats_only", "nonstop_only"):
+                  "clarify_source", "clarify_destination", "result_sort", "seats_only", "nonstop_only",
+                  "quote_train_outbound", "quote_train_return"):
         st.session_state.pop(field, None)
 
 
@@ -111,7 +113,7 @@ def fare_label(price: float | None) -> str:
 def journey_card(row: dict, trip: dict, *, returning: bool = False) -> str:
     seats = row["available_seats"]
     if seats is None:
-        availability = "Seat count not reported"
+        availability = "Check availability below" if row.get("provider") == "RailRadar" else "Seat availability unknown"
     elif seats == 0:
         availability = "Sold out"
     else:
@@ -127,6 +129,21 @@ def journey_card(row: dict, trip: dict, *, returning: bool = False) -> str:
     extra = f" · {itinerary}" if itinerary and itinerary != row["category"] else ""
     number = f"{row['service_number']} · " if row.get("service_number") else ""
     service_details = escape(number + row["category"] + extra)
+    fare = fare_label(row["price"])
+    if row.get("provider") == "RailRadar" and row["price"] is None:
+        fare = "Check fare below"
+    if row.get("fare_kind") in {"listed", "estimated", "sample"} and row["price"] is not None:
+        fare = f"{row['fare_kind'].title()} {fare}"
+    provenance = ""
+    if row.get("provider") == "Yaanmitra":
+        freshness = {"snapshot": "Stored snapshot", "live": "Provider search result"}.get(row.get("data_kind"), "")
+        provenance = escape(" | ".join(filter(None, [
+            "Data via Yaanmitra", row.get("source_name"), freshness, row.get("read_at"), row.get("fare_note"),
+        ])))
+    links = " ".join(
+        f'<a href="{escape(link["url"])}" target="_blank" rel="noopener noreferrer">{escape(link["label"])}</a>'
+        for link in row.get("booking_links", [])
+    )
     return f"""
 <article class="journey-card" aria-label="{escape(row['operator'])} {escape(row['option_id'])}">
   <div class="journey-service">
@@ -146,7 +163,9 @@ def journey_card(row: dict, trip: dict, *, returning: bool = False) -> str:
     <span>{escape(row['destination'])}</span>
   </div>
   <div class="journey-fare">
-    <strong>{fare_label(row["price"])}</strong>
+    <strong>{escape(fare)}</strong>
+    {f"<span>{provenance}</span>" if provenance else ""}
+    {f"<span>{links}</span>" if links else ""}
     <span class="{seat_style}">{availability}</span>
   </div>
 </article>
@@ -226,11 +245,12 @@ def show_leg(
     live = bool(rows and rows[0].get("provider"))
     count = len(rows)
     available = sum((row["available_seats"] or 0) > 0 for row in rows)
+    known_seats = any(row["available_seats"] is not None for row in rows)
     kind = "services" if mode == "mixed" else MODES[mode].lower()
     st.subheader(" → ".join(route))
     st.caption(
         f"{date_label(day) if day else "Date flexible"} · {count} {'' if live else 'sample '}{kind}"
-        + (f" · {available} with seats" if count else "")
+        + (f" · {available} with seats" if known_seats else "")
     )
     if not rows:
         st.info(f"No {'nonstop ' if nonstop else ''}{kind} returned for this route and date.")
@@ -247,21 +267,34 @@ def show_train_quote(rows: list[dict], key: str) -> None:
     if not rows:
         return
     choices = {row["option_id"]: row for row in rows}
+    row = st.selectbox(
+        "Train departure", list(choices), index=None, key=f"quote_train_{key}",
+        format_func=lambda code: f"{choices[code]['departure']} | {choices[code]['service_number']} | {choices[code]['operator']}",
+    )
+    if row is None:
+        return
+    selected = choices[row]
+    classes = selected.get("travel_classes") or list(RAIL_CLASSES)
     with st.form(f"train_quote_{key}"):
-        st.markdown("**Check train fare and seats**")
-        row = st.selectbox(
-            "Train departure", list(choices), index=None,
-            format_func=lambda code: f"{choices[code]['departure']} · {choices[code]['service_number']} · {choices[code]['operator']}",
-        )
-        category = st.selectbox("Train class", list(RAIL_CLASSES), format_func=RAIL_CLASSES.__getitem__)
-        inspect = st.form_submit_button("Check fare and seats")
-    if inspect and row:
+        category = st.selectbox("Train class", classes, format_func=lambda code: f"{code} - {RAIL_CLASSES[code]}")
+        inspect = st.form_submit_button("Check fare and availability")
+    if inspect:
         try:
-            quote = train_quote(choices[row], category)
+            quote = check_train_fare.invoke({"row": selected, "travel_class": category})
         except LiveInventoryError as exc:
             st.info(str(exc))
         else:
-            st.write(f"**{fare_label(quote['price'])}** · {quote['status'] or 'Seat status not reported'}")
+            st.caption(f"RailRadar | {selected['service_number']} | {category} | General quota")
+            errors = quote.get("errors", {})
+            if quote["price"] is not None:
+                st.write(f"**{fare_label(quote['price'])}**")
+            else:
+                st.info(f"Fare unavailable. {errors.get('fare', 'RailRadar did not supply a fare.')}")
+            if quote["status"] or quote["seats"] is not None:
+                detail = quote["status"] or "Availability reported"
+                st.write(f"{detail} | {quote['seats']} seats" if quote["seats"] is not None else detail)
+            else:
+                st.info(f"Availability unknown. {errors.get('seats', 'RailRadar did not report availability for this date.')}")
             st.caption("RailRadar reservation data is advisory. This check does not reserve a seat.")
 
 
@@ -309,7 +342,7 @@ def show_results(result: dict) -> None:
         inbound = sorted(inbound, key=SORT[order])
         if live:
             checked = datetime.fromisoformat(result["checked_at"])
-            st.caption(f"{', '.join(sorted({row['provider'] for row in rows + inbound}))} · Checked {checked:%H:%M} UTC · Local departure and arrival times")
+            st.caption(f"{', '.join(sorted({row['provider'] for row in rows + inbound if row.get('provider')})) or 'Sample inventory'} · Checked {checked:%H:%M} UTC · Local departure and arrival times")
             if mode == "flight" and trip["return_date"]:
                 st.caption("Outbound and return prices are separate one-way quotes.")
         else:

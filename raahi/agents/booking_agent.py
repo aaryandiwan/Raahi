@@ -11,7 +11,8 @@ from raahi.state import State, event
 
 
 def bookable_option(row: dict) -> bool:
-    return row["price"] is not None and row.get("available_seats") != 0
+    return (row["price"] is not None and row.get("available_seats") != 0
+            and row.get("fare_kind") not in {"sample", "estimated"})
 
 
 def within_booking_budget(outbound: dict, inbound: dict | None, trip: dict) -> bool:

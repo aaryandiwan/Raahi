@@ -3,7 +3,7 @@
 
 *Many agents. One journey.*
 
-**Standard search** sends structured fields to LangGraph and queries configured live providers. **AI-assisted** sends a natural-language request to Gemini for structured intent, then uses the same graph. Choose **Sample** for simulated inventory or **Live** for provider results. Configure `GEMINI_API_KEY` in the local `.env` for AI-assisted search. Live flight and Indian rail searches use `SERPAPI_API_KEY` and `RAILRADAR_API_KEY`. Live bus inventory is currently unavailable.
+**Standard search** sends structured fields to LangGraph and queries configured live providers. **AI-assisted** sends a natural-language request to Gemini for structured intent, then uses the same graph. Choose **Sample** for simulated inventory or **Live** for provider results. Configure `GEMINI_API_KEY` in the local `.env` for AI-assisted search. Live flight and Indian rail searches use `SERPAPI_API_KEY` and `RAILRADAR_API_KEY`. Indian bus search uses Yaanmitra, with an explicitly labeled sample fallback when external departures are unavailable.
 
 Python validates routes and dispatches deterministic workers with LangChain `tool.invoke`. Gemini can recommend an existing eligible ID from retrieved results. Python validates that ID, applies budget constraints, and writes the explanation from retrieved facts. The Agent execution panel shows actual node events. LangGraph pauses simulated booking with `interrupt()` and resumes the same thread with `Command(resume=...)` after explicit approval. Model-selected tool calls are deferred.
 
@@ -19,7 +19,7 @@ flowchart LR
     Q -->|Use saved trip details| S
     S -->|Selected modes| F["Flight worker · search_flight"]
     S -->|Requested modes| T["Train worker · search_train"]
-    S -->|Requested modes| B["Bus worker · search_bus"]
+    S -->|Requested modes| B["Bus worker · Yaanmitra or sample fallback"]
     F --> C["Comparison · compare / compare_live"]
     T --> C
     B --> C
@@ -104,3 +104,10 @@ docs/                     Architecture, development journal, interview guide
 ### Limitations and next steps
 
 City matching is limited to the bundled index. Transport suggestions use geography and distance and do not verify service. Airline names on curated routes provide realistic examples. Sample departure times, fares, and seat counts are simulated. An airport code resolves to its served city. Train and bus coverage is limited to the regional sample rules and named corridors. The route snapshot contains airport pairs and distances. It cannot establish which flight runs on a selected date or which seats are available. Live coverage depends on the configured providers. Rail fares and availability require a separate class quote. Searches and simulated bookings are scoped to the active session.
+
+### Provider results and fallback
+
+- **Flights** use SerpApi. **Indian rail** uses RailRadar with the local `RAILRADAR_API_KEY` sent in an `X-Api-Key` header. Route search lists schedules. The Train Agent's on-demand tool checks `/v1/trains/{number}/fare` and `/v1/trains/{number}/seats` using the actual boarding and destination station codes, date, coach class, and General quota. Fare and dated availability are independent. Successful responses are cached in bounded two-minute buckets. [RailRadar fare](https://railradar.in/docs/train-fare) and [seat availability](https://railradar.in/docs/seat-availability).
+- **Indian buses** use Yaanmitra's keyless `GET /api/public/v1/routes/{from}/{to}` with date and one passenger. The Bus Agent calls the LangChain tool and reads the bus group's options. The app labels listed and estimated prices, shows the source and read time, and includes provider-supplied links. Repeated successful route requests share a bounded five-minute cache. Errors and empty routes can fall back to explicitly illustrative sample data. [Yaanmitra developer docs](https://yaanmitra.in/developers).
+- **Comparison** uses eligible priced results for a recommendation. Displayed estimates and fallback samples stay outside live recommendations and simulated booking. Missing seat counts remain unknown. Sample search still supports simulated booking with explicit human approval.
+- **Verification on 18 December 2026** confirmed 14 Patna to Delhi schedules. RailRadar returned HTTP 403 `PLAN_UPGRADE_REQUIRED` for both fare and seat availability using a known train and actual station codes. No paid subscription was added. Yaanmitra returned nine usable options each for Delhi to Jaipur, Mumbai to Pune, and Delhi to Lucknow for 24 December. Delhi to Lucknow initially returned a transient HTTP 503. The observed fares were estimates.

@@ -90,7 +90,7 @@ def test_rail_preserves_provider_times_and_quotes_on_request(monkeypatch):
 
 
 @pytest.mark.parametrize("mode, expected", [
-    ("flight", "SERPAPI_API_KEY"), ("train", "RAILRADAR_API_KEY"), ("bus", "Live bus inventory is unavailable"),
+    ("flight", "SERPAPI_API_KEY"), ("train", "RAILRADAR_API_KEY"),
 ])
 def test_live_graph_never_falls_back_without_inventory(mode, expected):
     graph = build_graph(demo_extract, live=True)
@@ -140,3 +140,81 @@ def test_live_recommendation_rejects_unretrieved_or_over_budget_ids():
         assert [row["option_id"] for row in seen] == ["actual"]
         assert result["recommendation"]["option_id"] == "actual"
         assert result["trace"][0]["status"] == ("Gemini selection validated" if option_id == "actual" else "Fallback")
+
+
+def test_rail_parts_fail_independently_and_use_actual_stations(monkeypatch):
+    day = today_ist().isoformat()
+    calls = []
+
+    def fetch(url, params, provider, *, headers):
+        calls.append(params)
+        if url.endswith("/fare"):
+            raise live_inventory.LiveInventoryError("RailRadar temporarily unavailable.")
+        return {"success": True, "data": {"calendar": [{"date": day, "status": "GNWL 12"}]}}
+
+    monkeypatch.setenv("RAILRADAR_API_KEY", "rail-test-key")
+    monkeypatch.setattr(live_inventory, "get_json", fetch)
+    row = {"service_number": "12391", "departure_code": "PNC", "arrival_code": "NDLS",
+           "service_date": day, "travel_classes": ["3A"]}
+    quote = live_inventory.train_quote(row, "3A")
+    assert quote["price"] is None and quote["status"] == "GNWL 12" and quote["seats"] is None
+    assert "fare" in quote["errors"] and "seats" not in quote["errors"]
+    assert calls[0] == {"source": "PNC", "destination": "NDLS", "journeyDate": day,
+                        "classCode": "3A", "quotaCode": "GN"}
+    with pytest.raises(live_inventory.LiveInventoryError, match="supported travel class"):
+        live_inventory.train_quote(row, "CC")
+
+
+@pytest.mark.parametrize("status, content, expected", [
+    (403, b'{"error":{"code":"PLAN_UPGRADE_REQUIRED"}}', "active paid plan"),
+    (429, b'{}', "request limit"),
+    (404, b'{}', "did not recognize"),
+])
+def test_provider_http_errors_are_safe(monkeypatch, status, content, expected):
+    from io import BytesIO
+    from urllib.error import HTTPError
+
+    def fail(*args, **kwargs):
+        raise HTTPError("https://example.invalid", status, "", None, BytesIO(content))
+
+    monkeypatch.setattr(live_inventory, "urlopen", fail)
+    with pytest.raises(live_inventory.LiveInventoryError, match=expected):
+        live_inventory.get_json("https://example.invalid", {}, "RailRadar")
+
+
+def test_bus_provider_normalization_and_no_estimated_recommendation(monkeypatch):
+    day = today_ist() + timedelta(days=4)
+    option = {"title": "Sleeper 1", "operator": "Test Transit", "subtitle": "AC sleeper",
+              "depart": f"{day}T08:00", "arrive": f"{day}T12:00", "durationMin": 240,
+              "fare": "estimated", "price": 550, "source": {"name": "Test source"},
+              "bookingLinks": [{"label": "Operator", "url": "https://example.invalid"}]}
+    def fetch(url, params, provider, **kwargs):
+        assert url.endswith("/routes/delhi/jaipur")
+        assert params == {"date": day.isoformat(), "passengers": 1}
+        return {"data": "snapshot", "modes": [{"mode": "bus", "options": [option]}]}
+    monkeypatch.setattr(live_inventory, "get_json", fetch)
+    graph = build_graph(demo_extract, live=True)
+    result = graph.invoke({"request": "Delhi to Jaipur", "intent": {
+        "source": "Delhi", "destination": "Jaipur", "modes": ["bus"], "travel_date": day.isoformat(),
+    }}, {"configurable": {"thread_id": "external-bus"}})
+    row, = result["ranked"]
+    assert row["provider"] == "Yaanmitra" and row["available_seats"] is None
+    assert row["data_kind"] == "snapshot" and row["fare_kind"] == "estimated"
+    assert row["booking_links"] == option["bookingLinks"]
+    assert not result["recommendation"] and "__interrupt__" not in result
+    assert any(item["agent"] == "Bus" and "search_live_buses" in item["detail"] for item in result["trace"])
+
+
+def test_bus_provider_timeout_falls_back_with_explicit_label(monkeypatch):
+    def timeout(*args, **kwargs):
+        raise TimeoutError
+
+    monkeypatch.setattr(live_inventory, "urlopen", timeout)
+    graph = build_graph(demo_extract, live=True)
+    result = graph.invoke({"request": "Delhi to Jaipur", "intent": {
+        "source": "Delhi", "destination": "Jaipur", "modes": ["bus"], "travel_date": today_ist().isoformat(),
+    }}, {"configurable": {"thread_id": "fallback-bus"}})
+    assert result["ranked"] and all(row["fare_kind"] == "sample" for row in result["ranked"])
+    assert any("Sample inventory" in issue for issue in result["inventory_errors"])
+    assert any(entry["status"] == "Fallback" for entry in result["trace"])
+    assert "__interrupt__" not in result

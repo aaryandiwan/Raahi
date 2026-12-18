@@ -4,10 +4,12 @@ import json
 import os
 import re
 from datetime import date, datetime, time, timedelta
+from functools import lru_cache
+from time import monotonic
 from hashlib import sha256
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 from dotenv import dotenv_values
@@ -49,6 +51,13 @@ class LiveDeparture(BaseModel):
     departure_code: str
     arrival_code: str
     provider: str
+    fare_kind: str | None = None
+    data_kind: str | None = None
+    read_at: str | None = None
+    source_name: str | None = None
+    fare_note: str | None = None
+    booking_links: list[dict[str, str]] = Field(default_factory=list)
+    travel_classes: list[str] = Field(default_factory=list)
 
 
 def _key(name: str, label: str) -> str:
@@ -65,12 +74,24 @@ def get_json(url: str, params: dict, provider: str, *, headers: dict | None = No
         with urlopen(req, timeout=25) as response:
             data = json.load(response)
     except HTTPError as exc:
-        if exc.code in {401, 403}:
+        code = None
+        if provider == "RailRadar" and exc.code == 403:
+            try:
+                code = json.loads(exc.read(4096))["error"]["code"]
+            except (ValueError, KeyError, TypeError, OSError):
+                pass
+        if code == "PLAN_UPGRADE_REQUIRED":
+            message = "restricts fares and seat availability to an active paid plan"
+        elif exc.code in {401, 403}:
             message = "rejected the API key or permissions"
+        elif exc.code == 400:
+            message = "rejected the requested route, date, or class"
         elif exc.code == 429:
             message = "reached its request limit"
         elif exc.code == 404:
             message = "did not recognize this route or station"
+        elif exc.code >= 500:
+            message = "is temporarily unavailable"
         else:
             message = "could not complete the search"
         raise LiveInventoryError(f"{provider} {message}.") from None
@@ -211,6 +232,8 @@ def parse_train_results(payload: dict, day: date) -> list[dict]:
                 departure_at=departure, arrival_at=arrival, duration_minutes=item["duration"],
                 service_date=day, category=train.get("type") or "Indian Railways",
                 departure_code=departure_code, arrival_code=arrival_code, provider="RailRadar",
+                travel_classes=[code for code in (train.get("classes") or []) if isinstance(code, str) and code in RAIL_CLASSES]
+                if isinstance(train.get("classes"), list) else [],
             )
             rows.append(row.model_dump(mode="json"))
         except (AttributeError, KeyError, TypeError, ValueError, LiveInventoryError):
@@ -234,21 +257,109 @@ def search_live_trains(source: str, destination: str, travel_date: date) -> list
     return parse_train_results(details, travel_date)
 
 
+@lru_cache(maxsize=256)
+def _rail_quote_part(path: str, params: tuple, key: str, bucket: int, transport) -> dict:
+    result = _rail(path, dict(params), key)
+    if not isinstance(result, dict):
+        raise LiveInventoryError("RailRadar returned an unexpected reservation response.")
+    return result
+
+
 def train_quote(row: dict, travel_class: str) -> dict:
-    """Check a single train-class quote to stay within the provider's free quota."""
+    """Check the fare and forecast independently for one train and class."""
     key = _key("RAILRADAR_API_KEY", "train")
     number = row["service_number"]
-    if not re.fullmatch(r"\d{4,6}", number) or travel_class not in RAIL_CLASSES:
-        raise LiveInventoryError("Select a valid train and travel class.")
-    params = {
+    if (not re.fullmatch(r"\d{4,6}", number) or travel_class not in RAIL_CLASSES
+            or (row.get("travel_classes") and travel_class not in row["travel_classes"])):
+        raise LiveInventoryError("Select a valid train and supported travel class.")
+    params = tuple({
         "source": _station_code(row["departure_code"]), "destination": _station_code(row["arrival_code"]),
         "journeyDate": row["service_date"], "classCode": travel_class, "quotaCode": "GN",
-    }
-    fare = _rail(f"trains/{number}/fare", params, key)
-    inventory = _rail(f"trains/{number}/seats", params, key)
-    entry = next((item for item in inventory.get("calendar", []) if item.get("date") == row["service_date"]), {})
+    }.items())
+    parts, errors = {}, {}
+    for kind in ("fare", "seats"):
+        try:
+            parts[kind] = _rail_quote_part(f"trains/{number}/{kind}", params, key, int(monotonic() // 120), get_json)
+        except LiveInventoryError as exc:
+            errors[kind] = str(exc)
+            if "active paid plan" in str(exc):
+                errors.update(fare=str(exc), seats=str(exc))
+                break
+    calendar = parts.get("seats", {}).get("calendar")
+    entry = next((item for item in calendar if isinstance(item, dict)
+                  and item.get("date") == row["service_date"]), {}) if isinstance(calendar, list) else {}
     try:
-        total = float(fare["breakdown"]["totalFare"])
+        total = float(parts["fare"]["breakdown"]["totalFare"])
     except (TypeError, ValueError, KeyError):
         total = None
-    return {"price": total, "status": entry.get("status"), "seats": entry.get("availableSeats")}
+    result = {"price": total, "status": entry.get("status") or entry.get("statusCode"),
+              "seats": entry.get("availableSeats")}
+    if errors:
+        result["errors"] = errors
+    return result
+
+
+def parse_bus_results(payload: dict, first: Place, last: Place, day: date) -> list[dict]:
+    grouped = payload.get("modes")
+    if not isinstance(grouped, list):
+        raise LiveInventoryError("Yaanmitra returned an unexpected route response.")
+    rows = {}
+    for group in grouped:
+        if not isinstance(group, dict) or group.get("mode") != "bus":
+            continue
+        options = group.get("options")
+        if not isinstance(options, list):
+            raise LiveInventoryError("Yaanmitra returned an unexpected bus response.")
+        for option in options:
+            try:
+                if option.get("flexibleTime"):
+                    continue
+                departure = _local_at(option["depart"], first.label)
+                arrival = _local_at(option["arrive"], last.label)
+                if departure.date() != day or arrival <= departure:
+                    continue
+                fare_kind = option.get("fare")
+                identity = json.dumps([first.label,last.label,option["title"],option["depart"],
+                                       option["arrive"],option.get("subtitle"),option.get("source")], sort_keys=True)
+                links = [link for link in (option.get("bookingLinks") or [])
+                         if isinstance(link, dict) and isinstance(link.get("label"), str)
+                         and isinstance(link.get("url"), str) and urlsplit(link["url"]).scheme == "https"
+                         and urlsplit(link["url"]).hostname]
+                row = LiveDeparture(
+                    option_id="BUS-" + sha256(identity.encode()).hexdigest()[:20],
+                    mode="bus", operator=option.get("operator") or option["title"],
+                    service_number="", source=option.get("boardingPoint") or first.name,
+                    destination=option.get("droppingPoint") or last.name,
+                    departure=departure.strftime("%H:%M"), departure_at=departure, arrival_at=arrival,
+                    duration_minutes=option["durationMin"], service_date=day,
+                    category=option.get("subtitle") or "Bus", itinerary=option["title"],
+                    price=option.get("price") if fare_kind in {"listed", "estimated"} else None,
+                    available_seats=option.get("availableSeats"), fare_kind=fare_kind,
+                    departure_code="", arrival_code="", provider="Yaanmitra",
+                    source_name=(option.get("source") or {}).get("name"),
+                    read_at=option.get("readAt") or payload.get("readAt"),
+                    data_kind=payload.get("data"), fare_note=option.get("priceNote"),
+                    booking_links=[{"label": link["label"], "url": link["url"]} for link in links],
+                )
+                rows[row.option_id] = row.model_dump(mode="json")
+            except (AttributeError, KeyError, TypeError, ValueError):
+                continue
+    return list(rows.values())
+
+
+@lru_cache(maxsize=128)
+def _bus_route(origin: str, target: str, day: date, bucket: int, transport) -> dict:
+    return transport(f"https://yaanmitra.in/api/public/v1/routes/{origin}/{target}",
+                     {"date": day.isoformat(), "passengers": 1}, "Yaanmitra",
+                     headers={"User-Agent": "Raahi portfolio search"})
+
+
+@tool
+def search_live_buses(source: str, destination: str, travel_date: date) -> list[dict]:
+    """Read documented Yaanmitra intercity bus results for an Indian route."""
+    first, last = _place(source), _place(destination)
+    if first.country_code != "IN" or last.country_code != "IN":
+        raise LiveInventoryError("Yaanmitra covers Indian intercity routes.")
+    origin, target = (quote(place.name.lower().replace(" ", "-"), safe="") for place in (first, last))
+    payload = _bus_route(origin, target, travel_date, int(monotonic() // 300), get_json)
+    return parse_bus_results(payload, first, last, travel_date)

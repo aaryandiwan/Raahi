@@ -38,10 +38,12 @@ def compare_live(state: State, choose: Choose | None = None) -> dict:
             status = "Gemini selection validated"
         except (KeyError, ProviderError, ValueError):
             status = "Fallback"
-        explanation = (f"Outbound recommendation: {best['operator']} at {best['departure']}. "
+        explanation = (f"Among comparable priced results. Outbound recommendation: {best['operator']} at {best['departure']}. "
                        f"Quoted fare INR {best['price']:,.2f}, duration {best['duration_minutes']} minutes. "
                        f"Lowest eligible fare INR {cheapest['price']:,.2f}, "
                        f"shortest eligible journey {fastest['duration_minutes']} minutes.")
+    if explanation and any(row["price"] is None for row in rows):
+        explanation += " Some departures had no reported fare."
     detail = f"Compared {len(rows)} outbound results, with {len(candidates)} eligible priced options."
     if choose is not None and not candidates:
         detail += " No priced result met the recommendation criteria."
