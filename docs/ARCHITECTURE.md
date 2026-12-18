@@ -1,0 +1,47 @@
+# Raahi architecture
+
+Raahi keeps flexible language understanding at the edge and applies Python rules to route searches, budget constraints, and booking approval. The graph makes each stage observable, while local fixtures and a lightweight checkpointer keep setup reproducible.
+
+```mermaid
+flowchart TD
+    START([START]) --> supervisor
+    supervisor -->|validation or provider failure| END([END])
+    supervisor -->|flight selected| flight[Flight Agent calls search_flights]
+    supervisor -->|train selected| train[Train Agent calls search_trains]
+    supervisor -->|bus selected| bus[Bus Agent calls search_buses]
+    flight --> comparison
+    train --> comparison
+    bus --> comparison
+    comparison -->|empty results| END
+    comparison -->|ranked choices| booking
+    booking --> pause[interrupt: selection and approval]
+    pause --> command[Same thread: Command resume]
+    command -->|approved valid option| reference[Simulated reference]
+    command -->|declined or invalid| END
+    reference --> END
+```
+
+## Graph and state
+
+| Node | Behavior | Shared state updates |
+| --- | --- | --- |
+| `supervisor` | Calls Gemini for structured intent or uses the offline parser. Canonicalizes city names and checks date, budget, direction, and modes. | `trip`, `trace`, or `error` |
+| `flight`, `train`, `bus` | Each worker invokes its own LangChain tool with the canonical route and INR ceiling. | `options`, `trace` |
+| `comparison` | Ranks returned rows and optionally asks Gemini to select a shortlist ID. | `ranked`, `recommendation`, `trace`, or `error` |
+| `booking` | Interrupts until the user decides. Revalidates approval and the selected ID after resume. | `booking`, `trace`, or `error` |
+
+`State` starts with the user's `request`. `route_searches` returns the requested node names or `END`. An unrestricted trip fans out to all three workers in one graph superstep. Additive reducers append options and events from workers to shared state. Comparison runs in the following superstep with the combined results. The UI renders those events and reads the actual interrupt payload for pending approval.
+
+## Providers and grounding
+
+`gemini_functions` wraps `ChatGoogleGenerativeAI` with Pydantic schemas for intent and shortlist selection. The supervisor accepts one natural-language request and Python validates the returned values. Route tools are called by graph workers through `tool.invoke`, so Gemini does not generate search arguments directly or execute those tools. `demo_extract` supports the given offline example format, ISO dates, INR budgets, mode keywords, and a limited ranking vocabulary.
+
+A cheapest or fastest request uses the matching metric, with a deterministic tie break. For balanced requests the default score is fare divided by the minimum fare plus duration divided by the minimum duration. Lower is better. The shortlist includes this balanced candidate, the lowest fare, and the shortest journey. Gemini can return one listed ID. If it fails or returns an unknown ID, the graph keeps the deterministic choice. Explanations use catalog facts and observed differences. Empty results stay empty.
+
+## Approval and failures
+
+Streamlit creates one graph/checkpointer and a unique thread ID per search. The booking interrupt saves the checkpoint before any approval-sensitive work. The UI requires a selected option and an approval checkbox, then passes both through `Command(resume=...)` using the same thread. The node restarts and receives the decision at `interrupt`. It requires Boolean `True` and a current option ID. The reference is derived from the thread and option, so a retry for the same approved selection produces the same reference. The app removes the form after completion and checks that booking is pending before resuming.
+
+A malformed or failed supervisor response stops before dispatch. A worker catalog error appears in the trace and successful workers remain usable. Gemini error messages are mapped to safe, actionable messages for authentication, rate limiting, model selection, network failures, and malformed output. Booking selections and approvals remain in the session. No payment or external booking service is integrated.
+
+The catalogs are illustrative and date-independent. The standard deployment starts with no user accounts or durable checkpoints. A session reset clears results and booking state.

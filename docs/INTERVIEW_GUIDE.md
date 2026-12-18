@@ -1,0 +1,70 @@
+# Raahi interview guide
+
+## 30-second pitch
+
+Raahi is a multi-agent travel planning proof of concept. I can enter a route, date, budget, and transport preferences in plain language. A Gemini-backed supervisor extracts the trip details, then LangGraph sends the request to the relevant flight, train, and bus workers. The app compares their sample fares and durations, shows which agents ran, and requires explicit approval before issuing a simulated booking reference.
+
+## Two-minute technical walkthrough
+
+The supervisor uses Gemini through LangChain to produce a Pydantic intent. Python checks that the fields make sense, standardizes names such as Bombay to Mumbai, and rejects unsupported directions. LangGraph uses the validated mode list to choose which workers to run. Each worker invokes a dedicated local JSON search tool. The graph uses list reducers to collect search results and trace events from parallel workers.
+
+The comparison stage sorts affordable options using cost and duration. If I ask for the cheapest or fastest, ranking is entirely deterministic. For a balanced Gemini search, the model chooses an ID from an existing shortlist. Python rejects unknown IDs and builds the comparison text from the same data shown in the table. The offline demo uses its own parser and deterministic ranking.
+
+Booking illustrates human-in-the-loop. LangGraph pauses while I review the comparison, select a row, and enable the approval checkbox. Streamlit resumes the same thread with that decision. The booking node validates it and issues a reference for the simulation. In-memory checkpoints and synthetic fixtures keep this a small, reproducible demo.
+
+## File-by-file walkthrough
+
+| File | Entry points, inputs, and outputs |
+| --- | --- |
+| `app.py` | `main` builds the forms. `start_search` accepts the request and provider, builds the graph, and keeps its result/config in session state. `show_results` presents the trace, table, and approval. `resume_booking` forwards a confirmed decision to the pending thread. |
+| `raahi/models.py` | `Intent` represents extracted fields. `validate_trip` checks and converts them into a `Trip`. `TravelOption` validates each catalog row. `canonical_city` maps case-insensitive names and aliases to catalog names. |
+| `raahi/providers.py` | `gemini_key` loads environment configuration. `gemini_functions` returns two callable adapters for extraction and selection. `_invoke` maps provider failures to safe UI messages. `demo_extract` returns the same intent type from simpler request text. |
+| `raahi/travel_tools.py` | `search_flights`, `search_trains`, and `search_buses` accept two city names and budget. They use `load_catalog` to validate JSON and return the matching count and affordable rows. |
+| `raahi/workflow.py` | `build_graph` compiles a shared `State`. `supervise` and `route_searches` control dispatch. `search_worker` invokes a tool. `compare` selects and explains a recommendation. `book` pauses and validates the user's decision. |
+| `data/` | Flights, trains, and buses are stored in one file each. IDs let ranking, selection, and booking refer to the same rows. |
+| `tests/` | Pytest checks each route and failure path with simulated provider responses. Streamlit AppTest submits the real forms programmatically. |
+
+## Walk through the default offline example
+
+1. Start with “Travel from Delhi to Mumbai on YYYY-MM-DD with a budget of INR 5000. Compare flight, train, and bus.” Streamlit provides a date seven days ahead.
+2. State initially holds `request`. The supervisor builds `trip` and adds its dispatch event. All three travel modes are selected.
+3. The workers call `search_flights`, `search_trains`, and `search_buses`. The ₹5,250 flight F12 is over budget. F11, T11, T12, B11, and B12 are collected into `options` with their worker events.
+4. `compare` creates `ranked` and `recommendation`. In the offline example, F11 is the balanced leader at ₹4,600 and 130 minutes. The explanation also gives the difference from the lowest fare, ₹950 for T12.
+5. `book` interrupts. Choose any returned option, check approval, and click **Confirm simulation**. Streamlit resumes the same thread. State gets `booking` and a confirmation event, and the graph reaches `END`.
+
+## Interview questions
+
+1. **What problem does Raahi solve?** It turns a travel request into a comparison constrained by route, budget, date validity, and mode preference.
+2. **What is an AI agent here?** The supervisor turns a request into validated inputs for subsequent actions. The transport agents are specialized deterministic workers.
+3. **Why use multiple agents?** Each mode owns its search tool. A request can invoke one worker or several, and the comparison has one place to integrate the results.
+4. **Why LangGraph?** It gives us explicit nodes, conditional edges, state reducers, and a checkpoint that can pause for approval.
+5. **Why LangChain?** It provides the Gemini chat adapter, schema-controlled responses, and the structured runtime interface for the local tools.
+6. **How does Gemini work here?** It extracts intent and can choose one existing ID for a balanced recommendation. A Pydantic schema defines each response.
+7. **How are the tools called?** Each worker calls its own decorated tool through `.invoke()` with validated route and budget inputs. The tool reads the matching local JSON.
+8. **How does routing work?** The mode list determines the node names returned by `route_searches`. The default includes all three modes.
+9. **How do workers communicate?** Each returns a partial update. LangGraph merges results and trace lists through reducers so the comparison sees all results.
+10. **Where does the graph end?** Validation failure terminates after the supervisor, no results terminate after comparison, and a booking decision terminates after the booking node.
+11. **How do you avoid fabricated travel options?** All fares and durations originate in JSON; the recommendation ID must be in the shortlist. The explanation reads verified fields from state.
+12. **How does booking approval work?** An interrupt stores the workflow position. The UI resumes the same thread with an option ID and Boolean approval. the node checks both.
+13. **What prevents a repeat confirmation?** The form disappears after completion, resume requires a pending booking, and the same thread and option yield the same reference.
+14. **How are keys managed?** A masked Streamlit input takes priority over the environment. The local environment file is ignored by Git and API error messages are sanitized.
+15. **What guardrails exist?** Invalid dates or budgets, unknown cities, identical cities, unsupported directions, unaffordable results, and unapproved or stale selections are handled.
+16. **What happens when Gemini fails?** Extraction errors stop with feedback. If balanced selection fails, the graph uses its calculated choice.
+17. **How do you verify the project?** Pytest checks actual graph paths and tool output. mocks control model responses. AppTest drives search, selection, approval, and reset.
+18. **What would you change before scaling?** Add durable checkpoint storage, measure parsing quality and latency, introduce stronger request limits, and grow the catalog or connect an authorized data source.
+19. **What can the current app do?** It compares synthetic one-way schedule samples for six route directions, all independent of the requested date, and issues simulated references.
+
+## Demo script
+
+1. Open the app and select **Offline demo** for a repeatable run, or **Google Gemini** if a working key is available.
+2. Submit the default request. Show the supervisor dispatch and each worker's tool event. Point out the comparison and the pending booking interrupt.
+3. Click **Confirm simulation** before selecting and approving to show the guard. Then select the recommended option, check approval, and show the reference.
+4. Reset, remove “Compare flight, train, and bus”, and add “Cheapest train only.” Show that the trace contains one search worker.
+
+## Quick revision
+
+- Start in `app.py`, follow `build_graph`, then revisit the schemas, providers, and tools.
+- Supervisor validates. Workers search. Reducers combine lists. Comparison ranks. Booking waits.
+- Structured output constrains format. The catalog and deterministic validation constrain facts.
+- Booking pauses before issuing a reference and resumes with a human decision on the same thread.
+- Practice the walkthrough by explaining which fields each stage adds to state.

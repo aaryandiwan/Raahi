@@ -1,0 +1,20 @@
+# Development journal
+
+## 18 December 2026
+
+- At 18:23 IST the designated workspace was empty, with no Git repository, project virtual environment, or application files. The system had Python 3.12.3, pip 26.2.2, Git 2.53.0.windows.1, Streamlit 1.56.0, LangGraph 1.2.17, and pytest 9.1.1.
+- Neither Gemini key environment variable was configured. GitHub CLI was absent. Git Credential Manager listed the authorized account and the user approved publishing a public portfolio repository at aaryandiwan/Raahi.
+- Created the project directory, ran `git init -b main` and `python -m venv .venv`. The first package resolution failed because the installed system LangChain Core version (1.7.0) was incompatible with the Gemini adapter (requires at least 1.9.2). Removed the conflicting pin and let pip resolve the compatible version in the isolated environment.
+- Chose a Gemini-backed supervisor, parallel deterministic searches over local fixtures, constrained model-assisted comparison, and in-memory LangGraph booking approval. The demo provider keeps the whole workflow usable offline.
+
+### Implementation and verification
+
+- Installed requirements into the Python 3.12.3 virtual environment using its Python executable (pip 24.0). Installed LangGraph 1.2.17, LangChain Core 1.9.5, the Gemini adapter 4.6.0, Google Gen AI 3.11.1, Streamlit 1.56.0, Pydantic 2.13.5, python-dotenv 1.2.3, and pytest 9.1.1.
+- Built schemas in `raahi/models.py`, provider adapters in `raahi/providers.py`, LangChain tools and 32 catalog entries in `raahi/travel_tools.py` and `data/`, and the graph and approval interrupt in `raahi/workflow.py`. Added Streamlit forms and trace output in `app.py`.
+- Ran `python -m pip check` in the virtual environment. No broken requirements were found.
+- Ran `python -m pytest -q`. Initially 29 passed and the Streamlit check found stale form widgets after confirmation. Moved booking and reset transitions into Streamlit button callbacks. Retested with 30 passing tests in 10.33 seconds.
+- Launched `python -m streamlit run app.py --server.headless true --server.address 127.0.0.1 --server.port 8501` with the virtual environment interpreter. The Streamlit health endpoint returned `ok`. Chrome DevTools automation ran the default search, checked the unapproved submission warning, selected F11, explicitly approved the simulation, and verified a simulated reference and form removal. Captured and visually inspected the real results screenshot at `docs/demo.png`. The Chrome script and profile stayed in the ignored virtual environment.
+- Initialized the Gemini client and both structured schema adapters locally. Automated tests exercise mocked results and sanitized errors. A live request requires a valid Gemini key, which was unavailable.
+- Verified Git ignore rules for `.env`, Streamlit secrets, virtual environments, and caches. Created and checked the approved public [aaryandiwan/Raahi](https://github.com/aaryandiwan/Raahi) repository through the GitHub API using Git Credential Manager. A Git remote check showed the new repository was empty before publishing.
+- The README describes the setup and the offline demonstration. The architecture guide documents the graph and state. The interview guide walks through the actual code, the default search, and nineteen interview questions.
+- Known limitations include date-independent fixtures, six sample route directions, an offline parser designed for the supplied format, session-scoped checkpoints, and a pending live Gemini smoke test. No public application deployment was attempted.
