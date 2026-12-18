@@ -4,7 +4,7 @@ Many agents. One journey.
 
 Search flights, trains, and buses with a form or a natural-language request. Gemini interprets requests and helps select from retrieved options. LangGraph routes the work and pauses demo bookings for approval.
 
-[Open locally](http://localhost:8501) | [Architecture](docs/ARCHITECTURE.md) | [Interview guide](docs/INTERVIEW_GUIDE.md)
+[Open Demo]([http://localhost:8501](https://raahi-multiagent-platform.streamlit.app/)) | [Architecture](docs/ARCHITECTURE.md)
 
 The localhost link opens the app on your own computer. Start Raahi first.
 
