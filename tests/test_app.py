@@ -195,7 +195,7 @@ def test_ai_form_invokes_extractor_and_routes_workers(monkeypatch):
     assert not result.get("booking")
 
 
-@pytest.mark.parametrize("destination", ["Manali", "Goa", "Jaipur", "Kerala"])
+@pytest.mark.parametrize("destination", ["Manali", "Goa", "Jaipur", "Kerala", "Udaipur", "Varanasi", "Kashmir", "Japan"])
 def test_home_destination_handoff(destination):
     app = AppTest.from_file("app.py").run()
     assert any('href="#destinations"' in element.proto.body for element in app.get("html"))
@@ -206,8 +206,8 @@ def test_home_destination_handoff(destination):
     assert app.selectbox(key="origin").value is None
     assert app.date_input(key="departure").value is None
     field = app.selectbox(key="destination")
-    if destination in {"Manali", "Goa", "Kerala"}:
-        region = "Himachal Pradesh" if destination == "Manali" else destination
+    if destination in {"Manali", "Goa", "Kerala", "Kashmir", "Japan"}:
+        region = {"Manali": "Himachal Pradesh", "Kashmir": "Jammu and Kashmir"}.get(destination, destination)
         assert field.value is None
         picker = next(box for box in app.selectbox if box.label == f"Choose an arrival city in {region}")
         picker.select(picker.options[0])

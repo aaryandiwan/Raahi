@@ -9,14 +9,24 @@ SCENES = {
     "goa": ("Palolem, Goa", "Sunshine and sea breeze are waiting."),
     "kerala": ("Alappuzha, Kerala", "Slow down, explore more. Kerala awaits."),
 }
-REGION_SCENES = {"Himachal Pradesh": "manali", "Goa": "goa", "Kerala": "kerala"}
+SCENES.update({
+    "udaipur": ("Baghela Lake, Udaipur", "Udaipur is calling. Let's get you there."),
+    "varanasi": ("Varanasi ghats", "Discover the stories of Varanasi."),
+    "kashmir": ("Dal Lake, Kashmir", "A little closer to the clouds."),
+    "japan": ("Kyoto, Japan", "Tradition meets discovery. Choose your arrival city."),
+})
+REGION_SCENES = {"Himachal Pradesh": "manali", "Goa": "goa", "Kerala": "kerala", "Jammu and Kashmir": "kashmir", "Japan": "japan"}
 
 
 def planner_scene(destination: str | None = None, region: str | None = None) -> str:
+    if destination and destination.endswith(", Japan"):
+        return "japan"
     if destination:
         parts = destination.rsplit(", ", 2)
         if len(parts) == 3 and parts[2] == "India":
             city, state, _ = parts
+            if city in {"Udaipur", "Varanasi"}:
+                return city.lower()
             if city == "Jaipur" and state == "Rajasthan":
                 return "jaipur"
             return REGION_SCENES.get(state, "hero")

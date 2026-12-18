@@ -17,6 +17,16 @@ DESTINATIONS = (
     ("Kerala", "Take the scenic route", "Some journeys are meant to be slow.",
      "Houseboats on the backwaters in Alappuzha, Kerala", None, "Kerala"),
 )
+DESTINATIONS += (
+    ("Udaipur", "A city of lakes and stories", "Let the view slow you down.",
+     "Baghela Lake in Udaipur", "Udaipur, Rajasthan", None),
+    ("Varanasi", "Where every sunrise tells a story", "Discover the beauty of timeless places.",
+     "The ghats of Varanasi", "Varanasi, Uttar Pradesh", None),
+    ("Kashmir", "A little closer to the clouds", "Find wonder around every corner.",
+     "Dal Lake in Kashmir", None, "Jammu and Kashmir"),
+    ("Japan", "Tradition meets discovery", "Every street has something to reveal.",
+     "A garden in Kyoto, Japan", None, "Japan"),
+)
 MOODS = (
     ("Mountain escape", "I'd love to plan a mountain getaway. Help me explore suitable destinations and travel options."),
     ("Beach getaway", "I want to plan a relaxing beach trip. Help me find suitable destinations."),
@@ -64,8 +74,9 @@ def show_homepage() -> None:
     Your next story could begin anywhere.</p>
 </section>
 """)
+        st.html('<nav class="carousel-arrows" aria-label="Destination carousel"><button type="button" data-step="-1" aria-label="Previous destinations">&#8592;</button><button type="button" data-step="1" aria-label="Next destinations">&#8594;</button></nav>')
         with st.container(key="discovery_grid"):
-            for column, (name, title, quote, alt, target, region) in zip(st.columns(4), DESTINATIONS):
+            for column, (name, title, quote, alt, target, region) in zip(st.columns(8), DESTINATIONS):
                 with column, st.container(key=f"destination_{name.lower()}"):
                     st.html(f"""
 <div class="destination-story">
@@ -76,6 +87,7 @@ def show_homepage() -> None:
                     st.button(f"Plan for {name}", key=f"plan_{name.lower()}", width="stretch",
                               on_click=open_planner, kwargs={"destination": target, "region": region})
 
+        st.html(Path(__file__).with_name("carousel.html"), unsafe_allow_javascript=True)
         st.html("""
 <blockquote class="home-quote">Not every journey needs a reason. Sometimes, you just need to go.</blockquote>
 <section class="home-section"><h2>What kind of journey are you in the mood for?</h2></section>
@@ -96,5 +108,12 @@ def show_homepage() -> None:
                 " by Arian Zwegers ([CC BY 2.0](https://creativecommons.org/licenses/by/2.0/))\n"
                 "- [Alappuzha houseboats](https://commons.wikimedia.org/wiki/File:Alappuzha_Houseboats.jpg)"
                 " by BgbwikiV4 ([CC0](https://creativecommons.org/publicdomain/zero/1.0/))"
+            )
+            st.markdown(
+                "- [Baghela Lake](https://commons.wikimedia.org/wiki/File:Udaipur_-_Baghela_Lake_Aerial_View.jpg), "
+                "[Varanasi ghats](https://commons.wikimedia.org/wiki/File:Banaras_Ghats.jpg), "
+                "[Dal Lake](https://commons.wikimedia.org/wiki/File:Dal_back_water.jpg), and "
+                "[Kyoto garden](https://commons.wikimedia.org/wiki/File:Kyoto_International_Conference_Center_Garden_20190330_02.jpg) "
+                "are CC0 photographs from Wikimedia Commons."
             )
             st.caption("Photos were resized and converted to WebP. Display crops vary by screen size.")

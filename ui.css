@@ -319,3 +319,16 @@
         min-width: 10rem !important;
     }
 }
+
+/* Native overflow keeps all destination actions in Streamlit. */
+.st-key-discovery_grid [data-testid="stHorizontalBlock"] {
+ display:flex; flex-wrap:nowrap; overflow-x:auto; scroll-snap-type:x proximity;
+ gap:.9rem; padding-bottom:.7rem; scrollbar-width:thin; overscroll-behavior-x:contain;
+}
+.st-key-discovery_grid [data-testid="stColumn"] {
+ flex:0 0 calc((100% - 2.7rem)/4); scroll-snap-align:start;
+}
+.carousel-arrows {display:flex; justify-content:flex-end; gap:.5rem;}
+.carousel-arrows button {background:#fffcf5;color:#1c3e32;border:1px solid #d8d9cb;border-radius:50%;width:2.6rem;height:2.6rem;cursor:pointer;}
+@media(max-width:800px){.st-key-discovery_grid [data-testid="stColumn"]{flex-basis:calc((100% - .9rem)/2);}}
+@media(max-width:450px){.st-key-discovery_grid [data-testid="stColumn"]{flex-basis:78%;}}

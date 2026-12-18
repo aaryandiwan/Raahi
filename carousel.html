@@ -1,0 +1,33 @@
+<script>
+const root = document.querySelector('.st-key-discovery_grid');
+const track = root?.querySelector('[data-testid="stHorizontalBlock"]');
+if (track && !track.dataset.carouselReady) {
+  track.dataset.carouselReady = 'true';
+  track.tabIndex = 0;
+  track.setAttribute('role', 'region');
+  track.setAttribute('aria-label', 'Destinations. Swipe or use arrow keys to explore.');
+  const move = direction => track.scrollBy({left: direction * track.clientWidth * .8, behavior: 'smooth'});
+  document.querySelectorAll('.carousel-arrows button').forEach(button => {
+    button.onclick = () => move(Number(button.dataset.step));
+  });
+  track.addEventListener('keydown', event => {
+    if (event.target === track && ['ArrowLeft','ArrowRight'].includes(event.key)) {
+      event.preventDefault(); move(event.key === 'ArrowRight' ? 1 : -1);
+    }
+  });
+  let start;
+  track.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'mouse' && !event.target.closest('button,a,input')) {
+      start = {x:event.clientX, left:track.scrollLeft};
+    }
+  });
+  track.addEventListener('pointermove', event => {
+    if (start && event.buttons === 1) {
+      track.scrollLeft = start.left + start.x - event.clientX;
+      event.preventDefault();
+    } else { start = null; }
+  });
+  ['pointerup','pointercancel','pointerleave'].forEach(name => track.addEventListener(name, () => start = null));
+  track.querySelectorAll('img').forEach(image => image.draggable = false);
+}
+</script>

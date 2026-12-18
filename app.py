@@ -424,7 +424,7 @@ def return_home() -> None:
     st.session_state.page = "home"
 
 
-def main() -> None:
+def render_page() -> None:
     st.set_page_config(page_title="Raahi · Journey planner", page_icon="✈️", layout="wide")
     if not st.session_state.get("live_ui"):
         clear_results()
@@ -486,7 +486,7 @@ def main() -> None:
         locations = location_choices(mode)
         region = st.session_state.get("discovery_region")
         if region:
-            arrivals = {label: city for label, city in locations.items() if city.endswith(f", {region}, India")}
+            arrivals = {label: city for label, city in locations.items() if (city.endswith(", Japan") if region == "Japan" else city.endswith(f", {region}, India"))}
             if arrivals:
                 if region == "Himachal Pradesh":
                     st.caption("For Manali, choose a nearby arrival city in Himachal Pradesh.")
@@ -522,6 +522,12 @@ def main() -> None:
     if "result" in st.session_state:
         show_results(st.session_state.result)
         show_trace(st.session_state.result)
+
+
+def main() -> None:
+    # Replace the entire previous page in one stable slot during navigation.
+    with st.empty().container():
+        render_page()
 
 
 if __name__ == "__main__":
