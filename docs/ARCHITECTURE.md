@@ -1,6 +1,6 @@
 # Raahi architecture
 
-Raahi keeps flexible language understanding at the edge and applies Python rules to route searches, budget constraints, and booking approval. The graph makes each stage observable, while local fixtures and a lightweight checkpointer keep setup reproducible.
+Raahi's flight form supplies a structured intent to the graph. The graph also supports a provider-backed language entry point. Python applies route validation, budget constraints, and booking approval. The graph makes each stage observable, while local fixtures and a lightweight checkpointer keep setup reproducible.
 
 ```mermaid
 flowchart TD
@@ -38,7 +38,7 @@ flowchart TD
 
 `gemini_functions` wraps `ChatGoogleGenerativeAI` with Pydantic schemas for intent and shortlist selection. The supervisor accepts a natural-language request and Python validates the returned values. If a city is missing, the graph stops and Streamlit asks for the missing field. The next search uses the saved intent with the city answer and preserves the original filters. Route tools are called by graph workers through `tool.invoke`, so Gemini does not generate search arguments directly or execute those tools. `demo_extract` supports short routes, destination-first wording, common date formats and relative dates, INR budgets, mode keywords, and a limited ranking vocabulary. A flight search requires a departure date before dispatch. For country-level requests such as Italy the supervisor asks the user to choose a city.
 
-A cheapest or fastest request uses the matching metric, with a deterministic tie break. For balanced requests the default score is fare divided by the minimum fare plus duration divided by the minimum duration. Lower is better. The shortlist includes this balanced candidate, the lowest fare, and the shortest journey. Gemini can return one listed ID. If it fails or returns an unknown ID, the graph keeps the deterministic choice. Explanations use catalog facts and observed differences. Flight-only searches default to the cheapest eligible fare. Sold-out sample services remain visible in the table. Only options with simulated seats enter the ranking or booking interrupt.
+A cheapest or fastest request uses the matching metric, with a deterministic tie break. For balanced requests the default score is fare divided by the minimum fare plus duration divided by the minimum duration. Lower is better. The shortlist includes this balanced candidate, the lowest fare, and the shortest journey. Gemini can return one listed ID. If it fails or returns an unknown ID, the graph keeps the deterministic choice. Explanations use catalog facts and observed differences. The comparison state records the cheapest eligible fare. The public interface shows every flight in departure order. Sold-out sample services remain visible in the table. Only options with simulated seats enter the ranking or booking interrupt.
 
 ## Approval and failures
 

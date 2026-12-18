@@ -1,66 +1,75 @@
-from raahi.models import today_ist
+from datetime import timedelta
+import re
+
 from streamlit.testing.v1 import AppTest
+
+from raahi.models import today_ist
+from raahi.travel_tools import search_flights
 
 
 def widget(app, label):
     return next(button for button in app.button if button.label == label)
 
 
-def test_demo_search_approval_and_reset(monkeypatch):
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+def show_flights(app, origin, destination, departure):
+    app.text_input(key="origin").set_value(origin)
+    app.text_input(key="destination").set_value(destination)
+    app.date_input(key="departure").set_value(departure)
+    return widget(app, "Show flights").click().run()
+
+
+def flight_list(app):
+    return next(element.proto.body for element in app.get("html")
+                if 'class="flight-list"' in element.proto.body)
+
+
+def test_blank_search_and_static_suggestions():
     app = AppTest.from_file("app.py", default_timeout=20).run()
-    app.selectbox[0].select("Offline demo").run()
-    app.text_area(key="request").set_value("I want to go to Bangalore from Patna")
-    widget(app, "Plan my trip").click().run()
     assert not app.exception
-    assert len(app.dataframe) == 0
-    assert app.radio(key="transport_choice").options == ["Flight", "Train", "Bus", "Compare all suggested modes"]
-    app.radio(key="transport_choice").set_value("train")
-    widget(app, "Find tickets").click().run()
+    assert len(app.sidebar) == 0
+    assert not app.text_area
+    assert app.text_input(key="origin").value == ""
+    assert app.text_input(key="destination").value == ""
+    assert app.date_input(key="departure").value is None
+    suggestions = next(item.proto.body for item in app.get("html") if "route-ideas" in item.proto.body
+                       and "Patna" in item.proto.body)
+    assert "Patna → Bengaluru" in suggestions
+    assert "Bengaluru → London" in suggestions
+    assert "<a" not in suggestions.replace("<aside", "") and "<button" not in suggestions
+    widget(app, "Show flights").click().run()
+    assert any("Enter both cities and a departure date" in item.value for item in app.warning)
+
+
+def test_search_shows_every_dated_sample_flight_in_departure_order():
+    departure = today_ist() + timedelta(days=7)
+    app = AppTest.from_file("app.py", default_timeout=20).run()
+    show_flights(app, "Patna", "London", departure)
     assert not app.exception
-    assert len(app.dataframe) == 1
-    assert any("Recommended" in item.value for item in app.success)
+    assert not app.radio
+    assert any(item.value == "Patna → London" for item in app.subheader)
+    html = flight_list(app)
+    expected = search_flights.invoke({"source": "Patna", "destination": "London", "travel_date": departure.isoformat()})
+    assert html.count('class="flight-card"') == len(expected["options"])
+    shown_times = re.findall(r'<div class="flight-time">\s*<strong>(\d{2}:\d{2})</strong>', html)
+    assert shown_times == sorted(row["departure"] for row in expected["options"])
+    assert not app.get("link_button")
+
+
+def test_country_resolution_preserves_date_and_booking_requires_approval():
+    app = AppTest.from_file("app.py", default_timeout=20).run()
+    show_flights(app, "Patna", "Italy", today_ist())
+    assert any("Choose a city" in item.value for item in app.subheader)
+    app.selectbox(key="clarify_destination").select("Rome, Lazio, Italy")
+    widget(app, "Use selected city").click().run()
+    assert not app.exception
+    assert any(item.value == "Patna → Rome" for item in app.subheader)
+    assert len(app.date_input) == 1
+    assert 'class="flight-card"' in flight_list(app)
     widget(app, "Confirm simulation").click().run()
-    assert len(app.warning) == 1
-    app.selectbox(key="selected").select("T81")
+    assert any("check the approval box" in item.value for item in app.warning)
+    app.selectbox(key="selected").select("G1")
     app.checkbox(key="approved").check()
-    app.date_input(key="booking_date").set_value(today_ist())
     widget(app, "Confirm simulation").click().run()
     assert not app.exception
     assert any("RAAHI-" in item.value for item in app.success)
     assert all(button.label != "Confirm simulation" for button in app.button)
-    widget(app, "Reset search").click().run()
-    assert not app.exception
-    assert len(app.dataframe) == 0
-
-
-def test_partial_request_can_be_completed_in_place():
-    app = AppTest.from_file("app.py", default_timeout=20).run()
-    app.selectbox[0].select("Offline demo").run()
-    app.text_area(key="request").set_value("Train to Delhi under INR 3000")
-    widget(app, "Plan my trip").click().run()
-    assert not app.exception
-    assert any("Where are you leaving from?" in item.value for item in app.subheader)
-    app.text_input(key="clarify_source").set_value("Patna")
-    widget(app, "Continue").click().run()
-    assert not app.exception
-    assert len(app.dataframe) == 1
-    assert any(item.value == "₹3,000" for item in app.metric)
-
-def test_italy_sample_flights_stay_inside_raahi():
-    app = AppTest.from_file("app.py", default_timeout=20).run()
-    app.selectbox[0].select("Offline demo").run()
-    app.text_area(key="request").set_value("Suggest me flight tickets from Patna to Italy")
-    widget(app, "Plan my trip").click().run()
-    assert not app.exception
-    app.selectbox(key="clarify_destination").select("Rome, Lazio, Italy")
-    widget(app, "Continue").click().run()
-    assert any("When would you like to fly?" in item.value for item in app.subheader)
-    app.date_input(key="flight_date").set_value(today_ist())
-    widget(app, "Show sample flights").click().run()
-    assert not app.exception
-    assert any("Cheapest available sample flight" in item.value for item in app.success)
-    assert len(app.dataframe) == 1
-    assert "Sample availability" in app.dataframe[0].value
-    assert list(app.get("link_button")) == []

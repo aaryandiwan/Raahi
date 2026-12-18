@@ -39,3 +39,10 @@
 - Replaced the external ticket links with date-specific sample flights in the Flight Agent. Added country-to-city clarification and an inline departure-date prompt. The sample simulator uses local weekday profiles, distance-based fares, and stable per-date seat counts.
 - Comparison highlights the cheapest available sample flight and displays sold-out rows in the table while excluding them from booking. Gemini remains optional for interpreting natural language and balanced comparisons.
 - Ran 39 passing tests in 7.48 seconds. Chrome verified Patna to Italy, selecting Rome, and viewing the January 15, 2027 fares and seat counts in Raahi. The cheapest displayed sample was ₹37,950 at 06:45 local via Delhi. Captured the updated real screenshot.
+
+### Compact flight search interface
+
+- Replaced the free-text entry area and settings sidebar with a centered Raahi header and blank From, To, and Departure date fields. Kept route examples as a small text-only section. Reviewed the booking flows from [ixigo](https://www.ixigo.com/flights), [MakeMyTrip](https://www.makemytrip.com/flights/), [IndiGo](https://www.goindigo.in/flights.eu), and [Emirates](https://www.emirates.com/english/book/) for general layout cues.
+- The public form now sends structured inputs directly to the existing graph. It asks for a city only when a location is unresolved and keeps the selected departure date.
+- Rendered each scheduled flight chronologically with its departure time, service name, duration, route details, fare, and simulated availability. Preserved the approval form and moved execution details into Agent activity.
+- Ran all 39 tests successfully. In Chrome, checked the 1440-pixel and 390-pixel layouts and searched Patna to London on 15 January 2027. All three sample departures appeared at 06:45, 11:20, and 19:10. Saved the real desktop result to `docs/demo.png`.

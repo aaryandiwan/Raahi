@@ -2,11 +2,11 @@
 
 ## 30-second pitch
 
-Raahi is a multi-agent travel planning proof of concept. I can enter a route, date, budget, and transport preferences in plain language. A Gemini-backed supervisor extracts the trip details, then LangGraph sends the request to the relevant flight, train, and bus workers. The app compares their sample fares and durations, shows which agents ran, and requires explicit approval before issuing a simulated booking reference.
+Raahi is a multi-agent travel planning proof of concept. I enter a departure city, destination, and date in the flight form. LangGraph validates the request and sends it to the Flight Agent. The underlying graph also supports Gemini extraction and the train and bus workers. The app compares their sample fares and durations, shows which agents ran, and requires explicit approval before issuing a simulated booking reference.
 
 ## Two-minute technical walkthrough
 
-The supervisor uses Gemini through LangChain to produce a Pydantic intent. Python checks that the fields make sense, standardizes names such as Bombay to Mumbai and asks for a city when given a country. LangGraph uses the validated mode list to choose which workers to run. Each worker invokes a dedicated local tool. The Flight Agent returns dated simulated services with prices, departure times, and seat counts. The graph uses list reducers to collect search results and trace events from parallel workers.
+The public form constructs a Pydantic intent directly. When the graph is used with free-text input, the supervisor can use Gemini through LangChain to produce that intent. Python checks that the fields make sense, standardizes names such as Bombay to Mumbai and asks for a city when given a country. LangGraph uses the validated mode list to choose which workers to run. Each worker invokes a dedicated local tool. The Flight Agent returns dated simulated services with prices, departure times, and seat counts. The graph uses list reducers to collect search results and trace events from parallel workers.
 
 The comparison stage sorts affordable options using cost and duration. If I ask for the cheapest or fastest, ranking is entirely deterministic. Flight-only searches default to the cheapest available sample flight. For a balanced Gemini search, the model chooses an ID from an existing shortlist. Python rejects unknown IDs and builds the comparison text from the same data shown in the table. The offline demo uses its own parser and deterministic ranking.
 
@@ -24,7 +24,7 @@ Booking illustrates human-in-the-loop. LangGraph pauses while I review the compa
 | `data/` | Flights, trains, and buses are stored in one file each. IDs let ranking, selection, and booking refer to the same rows. |
 | `tests/` | Pytest checks each route and failure path with simulated provider responses. Streamlit AppTest submits the real forms programmatically. |
 
-## Walk through an offline example with a budget
+## Walk through the graph-level offline example with a budget
 
 1. Start with “Travel from Delhi to Mumbai on YYYY-MM-DD with a budget of INR 5000. Compare flight, train, and bus.” Use a current or future date. To browse with fewer details, enter only a route.
 2. State initially holds `request`. The supervisor builds `trip` and adds its dispatch event. All three travel modes are selected.
@@ -56,10 +56,10 @@ Booking illustrates human-in-the-loop. LangGraph pauses while I review the compa
 
 ## Demo script
 
-1. Open the app and select **Offline demo** for a repeatable run, or **Google Gemini** if a working key is available.
-2. Submit the default Patna-to-Italy request. Choose Rome and a departure date, then show the cheapest sample flight, the full flight table, and the actual Flight Agent trace.
+1. Open the app and enter Patna, London, and a departure date. Choose **Show flights**.
+2. Show the result count, the date, and the full set of sample flights in departure order. Open **Agent activity** to show that the Flight Agent executed.
 3. Click **Confirm simulation** before selecting and approving to show the guard. Then select the recommended option, check approval, and show the reference.
-4. Reset and enter “Cheapest train to Delhi under ₹3,000.” Choose Patna when asked for a departure city. Show that the trace contains one search worker.
+4. Change the destination to Italy. Choose Rome in the city follow-up and show that the chosen departure date was preserved.
 
 ## Quick revision
 
