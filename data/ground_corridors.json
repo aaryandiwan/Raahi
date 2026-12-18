@@ -1,0 +1,21 @@
+[
+  {"from": ["FR", "Paris"], "to": ["BE", "Brussels"], "train": "Eurostar", "bus": "FlixBus"},
+  {"from": ["GB", "London"], "to": ["FR", "Paris"], "train": "Eurostar"},
+  {"from": ["DE", "Berlin"], "to": ["CZ", "Prague"], "train": "EuroCity sample", "bus": "FlixBus"},
+  {"from": ["US", "New York City"], "to": ["US", "Washington"], "train": "Amtrak", "bus": "Intercity coach sample"},
+  {"from": ["US", "New York City"], "to": ["CA", "Montréal"], "train": "Amtrak"},
+  {"from": ["CA", "Toronto"], "to": ["CA", "Montréal"], "train": "VIA Rail", "bus": "Intercity coach sample"},
+  {"from": ["JP", "Tokyo"], "to": ["JP", "Osaka"], "train": "Tokaido Shinkansen", "bus": "Highway coach sample"},
+  {"from": ["KR", "Seoul"], "to": ["KR", "Busan"], "train": "KTX", "bus": "Express coach sample"},
+  {"from": ["MA", "Rabat"], "to": ["MA", "Casablanca"], "train": "ONCF", "bus": "Regional coach sample"},
+  {"from": ["KE", "Nairobi"], "to": ["KE", "Mombasa"], "train": "Madaraka Express", "bus": "Intercity coach sample"},
+  {"from": ["AU", "Sydney"], "to": ["AU", "Melbourne"], "train": "NSW TrainLink", "bus": "Intercity coach sample"},
+  {"from": ["AR", "Buenos Aires"], "to": ["AR", "Mar del Plata"], "train": "Trenes Argentinos", "bus": "Intercity coach sample"},
+  {"from": ["BR", "São Paulo"], "to": ["BR", "Rio de Janeiro"], "bus": "Intercity coach sample"},
+  {"from": ["GB", "London"], "to": ["GB", "Bristol"], "train": "Great Western Railway"},
+  {"from": ["IT", "Rome"], "to": ["IT", "Milan"], "train": "Trenitalia Frecciarossa"},
+  {"from": ["ES", "Madrid"], "to": ["ES", "Barcelona"], "train": "Renfe AVE"},
+  {"from": ["FR", "Paris"], "to": ["DE", "Munich"], "train": "DB–SNCF sample"},
+  {"from": ["US", "New York City"], "to": ["US", "Boston"], "train": "Amtrak"},
+  {"from": ["AU", "Sydney"], "to": ["AU", "Brisbane"], "train": "NSW TrainLink"}
+]

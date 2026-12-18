@@ -7,9 +7,11 @@ from pathlib import Path
 
 from langchain_core.tools import tool
 
+from raahi.flight_network import india_route_carriers
 from raahi.locations import find_places
 from raahi.models import TravelOption, canonical_city
 from raahi.sample_flights import generated_flights, seats_for
+from raahi.sample_ground import generated_ground
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 FILES = {"flight": "flights.json", "train": "trains.json", "bus": "buses.json"}
@@ -62,6 +64,48 @@ def search_flights(
         ]
     else:
         options = generated_flights(origin, target, travel_date)
+    if travel_date:
+        names = india_route_carriers(origin, target)
+        if names:
+            templates = generated_flights(origin, target, travel_date) if fixtures else options
+            if fixtures:
+                names = [carrier for carrier in names if carrier not in {option.operator for option in options}]
+                limit = len(names)
+            else:
+                limit = max(len(templates), len(names))
+                options = []
+            for index in range(limit):
+                options.append(templates[index % len(templates)].model_copy(update={
+                    "option_id": f"INT-{index + 1:02}", "operator": names[index % len(names)],
+                    "itinerary": "Sample nonstop",
+                }))
+    return {
+        "matching": len(options),
+        "options": [row.model_dump(mode="json") for row in options if budget is None or row.price <= budget],
+    }
+
+
+def _search_ground(mode: str, source: str, destination: str, budget: int | None, travel_date: date | None) -> dict:
+    if travel_date is None:
+        return _find(mode, source, destination, budget)
+    origins, destinations = find_places(source), find_places(destination)
+    if len(origins) != 1 or len(destinations) != 1:
+        return {"matching": 0, "options": []}
+    origin, target = origins[0], destinations[0]
+    fixtures = [row for row in load_catalog(mode)
+                if origin.country_code == target.country_code == "IN"
+                and (row.source, row.destination) == (origin.name, target.name)]
+    if fixtures:
+        route = f"{mode}|{origin.label}|{target.label}"
+        options = [
+            row.model_copy(update={
+                "service_date": travel_date, "itinerary": row.category,
+                "available_seats": seats_for(route, row.option_id, travel_date, minimum=1 if index == 0 else 0),
+            })
+            for index, row in enumerate(fixtures)
+        ]
+    else:
+        options = generated_ground(mode, origin, target, travel_date)
     return {
         "matching": len(options),
         "options": [row.model_dump(mode="json") for row in options if budget is None or row.price <= budget],
@@ -69,15 +113,19 @@ def search_flights(
 
 
 @tool
-def search_trains(source: str, destination: str, budget: int | None = None) -> dict:
-    """Search illustrative trains for a directed route with an optional INR budget."""
-    return _find("train", source, destination, budget)
+def search_trains(
+    source: str, destination: str, budget: int | None = None, travel_date: date | None = None,
+) -> dict:
+    """Find dated sample train services, fares and seat counts."""
+    return _search_ground("train", source, destination, budget, travel_date)
 
 
 @tool
-def search_buses(source: str, destination: str, budget: int | None = None) -> dict:
-    """Search illustrative buses for a directed route with an optional INR budget."""
-    return _find("bus", source, destination, budget)
+def search_buses(
+    source: str, destination: str, budget: int | None = None, travel_date: date | None = None,
+) -> dict:
+    """Find dated sample bus services, fares and seat counts."""
+    return _search_ground("bus", source, destination, budget, travel_date)
 
 
 SEARCH_TOOLS = {"flight": search_flights, "train": search_trains, "bus": search_buses}

@@ -3,9 +3,9 @@
 
 *Many agents. One journey.*
 
-Raahi is a one-way flight search demo. Enter your departure city, destination city, and travel date to see every scheduled sample flight in departure order.
+Raahi is a one-way travel search demo. Choose Flights, Trains, or Buses, then enter the cities and departure date to see the sample services for that mode.
 
-Raahi uses **simulated schedules, fares, and seat counts**. The Flight Agent finds sample services for the selected date. The results show fares, departure times, connections, journey times, and simulated seat availability. The results and simulated booking flow stay inside the app.
+Raahi uses **simulated schedules, fares, and seat counts**. The selected agent finds sample services for the requested date. The results show fares, departure times, connections, journey times, and simulated seat availability. The results and simulated booking flow stay inside the app.
 
 ### How it works
 
@@ -26,8 +26,8 @@ flowchart LR
     H -->|Decline| X[End]
 ```
 
-- **Supervisor** validates the flight form and asks about unclear cities. The underlying graph also supports natural-language intent and conditional dispatch to other travel modes.
-- **Flight, Train, and Bus** run dedicated local tools. Flight searches use published sample profiles to simulate service by date. Train and bus use local sample catalogs. Only the selected workers run, in parallel when multiple modes are selected.
+- **Supervisor** validates the ticket search form and asks about unclear cities. The underlying graph also supports natural-language intent and conditional dispatch to other travel modes.
+- **Flight, Train, and Bus** run dedicated local tools. Flight search uses an offline route snapshot, curated airline examples, and simulated schedules. Train and bus use local fixtures and regional corridors. Only the selected workers run, in parallel when multiple modes are selected.
 - **Comparison** ranks retrieved options. For balanced journeys, Gemini can select an ID from a shortlist. Python writes the explanation using catalog values and falls back to deterministic scoring if the model fails.
 - **Booking** pauses the graph via an interrupt and resumes only when the user submits a booking decision. An approved, valid selection generates one simulated reference in that search session.
 
@@ -43,19 +43,19 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m streamlit run app.py
 ```
 
-The flight form runs locally without credentials. It passes structured fields directly into the graph. The separate Gemini adapter remains available for graph-level natural-language exercises and comparisons. It is not called by the flight form.
+The ticket form runs locally without credentials. It passes structured fields directly into the graph. The separate Gemini adapter remains available for graph-level natural-language exercises and comparisons. The public search form uses structured input and runs without an LLM.
 
-Fill in **From**, **To**, and **Departure date**, then select **Show flights**. Use city names or airport codes such as `DEL`, `BLR`, `PAT`, or `LHR`. State and country qualifiers can also use codes, as in `Mumbai, MH, IND` or `Austin, TX, USA`. The compact route examples are there for inspiration. A country or an ambiguous name in either city field prompts for a city while preserving your date.
+Choose **Flights**, **Trains**, or **Buses**. Fill in **From**, **To**, and **Departure date**, then select **Find tickets**. Sort the results by departure, fare, or journey time, and optionally show only services with simulated seats. Use city names or airport codes such as `DEL`, `BLR`, `PAT`, or `LHR`. State and country qualifiers can also use codes, as in `Mumbai, MH, IND` or `Austin, TX, USA`. The compact route examples are there for inspiration. A country or an ambiguous name in either city field prompts for a city while preserving your date.
 
 - Patna → Bengaluru
 - Patna → London
 - Patna → Italy, then select Rome or another city
 
-The offline [GeoNames](https://www.geonames.org/export/) index covers 36,343 places across the six inhabited continents, with smaller places included for India. Use state or country qualifiers for names such as Springfield, Illinois. The flight catalog has 118 sample services across 21 route directions, including Delhi ↔ Bengaluru, Patna ↔ Delhi, Mumbai ↔ Delhi, and Mumbai ↔ Patna. The Flight Agent uses synthetic service profiles for city pairs beyond the catalog.
+The offline [GeoNames](https://www.geonames.org/export/) index covers 36,343 places across the six inhabited continents, with smaller places included for India. Use state or country qualifiers for names such as Springfield, Illinois. The [WhatFliesWhere flight-route snapshot](https://whatflieswhere.com/data/routes) includes 51,189 directional airport pairs, of which 1,765 involve India. The Flight Agent uses it to look up direct routes and up to two connections. Curated airlines include SpiceJet, Star Air, Singapore Airlines, British Airways, Lufthansa, Cathay Pacific and more. Rail and bus have Indian sample services and regional examples across the six inhabited continents. A mode with no matching sample returns an empty result.
 
 ### Demo screenshot
 
-![Raahi showing the compact header, DEL to BLR airport-code search, and the sample airline schedule](docs/demo.png)
+![Raahi showing the compact Flights, Trains, and Buses selector with Patna to Delhi bus results](docs/demo.png)
 
 ### Test
 
@@ -69,12 +69,14 @@ Tests exercise routing, tool filtering, comparison, validation, provider failure
 ### Repository
 
 ```text
-app.py                    Streamlit flight interface and search session
+app.py                    Streamlit ticket search and booking simulation
 ui.css                    Responsive booking and results layout
 raahi/models.py           Structured input, validated trip, travel option
 raahi/providers.py        Gemini adapter and offline parser
 raahi/locations.py        Offline city lookup and mode suggestions
-raahi/sample_flights.py   Synthetic schedules and seat counts by travel date
+raahi/sample_flights.py   Synthetic air schedules and seat counts by date
+raahi/flight_network.py   Published route snapshot and carrier examples
+raahi/sample_ground.py    Dated train and bus samples on regional corridors
 raahi/travel_tools.py     Flight, train, and bus tools
 raahi/workflow.py         Agents, graph, and booking interrupt
 data/                     Synthetic JSON catalogs
@@ -88,4 +90,4 @@ docs/                     Architecture, development journal, interview guide
 
 ### Limitations and next steps
 
-City matching is limited to the bundled index. Transport suggestions use geography and distance and do not verify service. Airline names on curated routes provide realistic examples. Departure times, fares, and seat counts are simulated and do not represent live airline inventory. An airport code resolves to its served city. Train and bus fixtures are illustrative and date-independent. Live inventory would require an authorized travel data provider. One-way searches and simulated bookings are scoped to the active session.
+City matching is limited to the bundled index. Transport suggestions use geography and distance and do not verify service. Airline names on curated routes provide realistic examples. Departure times, fares, and seat counts are simulated and do not represent live airline inventory. An airport code resolves to its served city. Train and bus coverage is limited to the regional sample rules and named corridors. The route snapshot contains airport pairs and distances. It cannot establish which flight runs on a selected date or which seats are available. Live inventory would require an authorized travel data provider. One-way searches and simulated bookings are scoped to the active session.

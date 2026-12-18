@@ -68,6 +68,10 @@ def _codes() -> dict:
         return json.load(source)
 
 
+def airport_city_labels() -> dict[str, str]:
+    return _codes()["airports"]
+
+
 def _short_code(value: str) -> str:
     compact = re.sub(r"[ .-]", "", value.strip())
     return compact.upper() if re.fullmatch(r"[A-Za-z]{2,3}", compact) else ""

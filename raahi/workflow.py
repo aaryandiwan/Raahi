@@ -75,7 +75,7 @@ def supervise(state: State, extract: Extract) -> dict:
 
     source, destination = cities["source"], cities["destination"]
     suggestions, routing_note = suggested_transport(source, destination)
-    selected = [mode for mode in intent.modes if mode in suggestions]
+    selected = intent.modes
     if intent.compare_all and not intent.modes:
         selected = suggestions
     try:
@@ -84,8 +84,6 @@ def supervise(state: State, extract: Extract) -> dict:
         error = str(exc)
         return {"error": error, "trace": [event("Supervisor", "Needs input", error)]}
     if not selected:
-        if intent.modes:
-            routing_note = "For this route, " + routing_note[0].lower() + routing_note[1:]
         return {
             "transport_choices": suggestions, "routing_note": routing_note,
             "intent": intent.model_copy(update={"source": source.label, "destination": destination.label}).model_dump(),
@@ -111,13 +109,10 @@ def search_worker(state: State, mode: str) -> dict:
     trip = Trip.model_validate(state["trip"])
     tool = SEARCH_TOOLS[mode]
     label = mode.title()
-    if mode == "flight":
-        args = {"source": trip.source_label, "destination": trip.destination_label,
-                "budget": trip.budget, "travel_date": trip.travel_date.isoformat()}
-    elif trip.source_country == trip.destination_country == "IN":
-        args = {"source": trip.source, "destination": trip.destination, "budget": trip.budget}
-    else:
-        return {"trace": [event(label, "No sample fares", "The sample catalog has no service for this route.")]}
+    args = {"source": trip.source_label, "destination": trip.destination_label,
+            "budget": trip.budget, "travel_date": trip.travel_date.isoformat() if trip.travel_date else None}
+    if trip.travel_date is None:
+        args.update(source=trip.source, destination=trip.destination)
     try:
         result = tool.invoke(args)
     except (OSError, ValueError):
@@ -125,7 +120,7 @@ def search_worker(state: State, mode: str) -> dict:
     count = len(result["options"])
     filter_note = " within budget" if trip.budget is not None else ""
     detail = f"{tool.name} returned {count} sample services{filter_note} from {result['matching']} route matches."
-    if mode == "flight":
+    if trip.travel_date:
         detail += f" Checked simulated seats for {trip.travel_date.isoformat()}."
     return {"options": result["options"], "trace": [event(label, "Completed", detail)]}
 
@@ -140,7 +135,7 @@ def compare(state: State, choose: Choose | None) -> dict:
         message = ("The sample search returned no fares within your budget." if trip.budget is not None
                    else "There are no sample schedules for the selected route and modes.")
         if unavailable:
-            message = "All matching sample flights are sold out in the simulation."
+            message = "All matching sample services are sold out in the simulation."
         return {"ranked": [item.model_dump(mode="json") for item in unavailable],
                 "trace": [event("Comparison", "No available options", message)]}
 

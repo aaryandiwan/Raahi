@@ -1,6 +1,6 @@
 # Raahi architecture
 
-Raahi's flight form supplies a structured intent to the graph. The graph also supports a provider-backed language entry point. Python applies route validation, budget constraints, and booking approval. The graph makes each stage observable, while local fixtures and a lightweight checkpointer keep setup reproducible.
+Raahi's ticket form supplies a structured intent and the selected transport mode to the graph. The graph also supports a provider-backed language entry point. Python applies route validation, budget constraints, and booking approval. The graph makes each stage observable, while local fixtures and a lightweight checkpointer keep setup reproducible.
 
 ```mermaid
 flowchart TD
@@ -28,7 +28,7 @@ flowchart TD
 | Node | Behavior | Shared state updates |
 | --- | --- | --- |
 | `supervisor` | Extracts intent, resolves cities using GeoNames, checks filters, and asks about transport when needed. | `trip`, `trace`, `error`, or saved `intent` with `city_questions` or `transport_choices` |
-| `flight`, `train`, `bus` | Flight looks up date-specific simulated seats and fares, using sample profiles outside the domestic catalog. Train and bus read the local catalogs. | `options`, `trace` |
+| `flight`, `train`, `bus` | Flight combines a static airport route snapshot with sample schedules and seats. Train and bus return dated fixtures or regional samples. | `options`, `trace` |
 | `comparison` | Ranks returned rows and optionally asks Gemini to select a shortlist ID. | `ranked`, `recommendation`, `trace`, or `error` |
 | `booking` | Interrupts until the user decides. Revalidates approval and the selected ID after resume. | `booking`, `trace`, or `error` |
 
@@ -38,7 +38,7 @@ flowchart TD
 
 `gemini_functions` wraps `ChatGoogleGenerativeAI` with Pydantic schemas for intent and shortlist selection. The supervisor accepts a natural-language request and Python validates the returned values. If a city is missing, the graph stops and Streamlit asks for the missing field. The next search uses the saved intent with the city answer and preserves the original filters. Route tools are called by graph workers through `tool.invoke`, so Gemini does not generate search arguments directly or execute those tools. `demo_extract` supports short routes, destination-first wording, common date formats and relative dates, INR budgets, mode keywords, and a limited ranking vocabulary. A flight search requires a departure date before dispatch. For country-level requests such as Italy the supervisor asks the user to choose a city.
 
-A cheapest or fastest request uses the matching metric, with a deterministic tie break. For balanced requests the default score is fare divided by the minimum fare plus duration divided by the minimum duration. Lower is better. The shortlist includes this balanced candidate, the lowest fare, and the shortest journey. Gemini can return one listed ID. If it fails or returns an unknown ID, the graph keeps the deterministic choice. Explanations use catalog facts and observed differences. The comparison state records the cheapest eligible fare. The public interface shows every flight in departure order. Sold-out sample services remain visible in the table. Only options with simulated seats enter the ranking or booking interrupt.
+A cheapest or fastest request uses the matching metric, with a deterministic tie break. For balanced requests the default score is fare divided by the minimum fare plus duration divided by the minimum duration. Lower is better. The shortlist includes this balanced candidate, the lowest fare, and the shortest journey. Gemini can return one listed ID. If it fails or returns an unknown ID, the graph keeps the deterministic choice. Explanations use catalog facts and observed differences. The comparison state records the cheapest eligible fare. The public interface shows scheduled sample services in departure order by default. The user can change the order or filter for seats. Agent trace events remain in the graph state. Only options with simulated seats enter the ranking or booking interrupt.
 
 ## Approval and failures
 
@@ -46,4 +46,4 @@ Streamlit creates one graph/checkpointer and a unique thread ID per search. The 
 
 A malformed or failed supervisor response stops before dispatch. A worker catalog error appears in the trace and successful workers remain usable. Gemini error messages are mapped to safe, actionable messages for authentication, rate limiting, model selection, network failures, and malformed output. Booking selections and approvals remain in the session. No payment or external booking service is integrated.
 
-Train and bus catalogs are date-independent. The flight simulator chooses sample services by weekday and derives seat counts from the route, service ID, and date. Flight profiles and domestic catalog entries are synthetic and provide no live inventory. The standard deployment starts with no user accounts or durable checkpoints. A session reset clears results and booking state.
+Dated searches derive simulated seat counts from the route, service ID, and date. Sample flight profiles and generated coach and rail services can vary by weekday. The published route snapshot supports direct air routes and up to two connection points. None of the local samples represent live inventory. The standard deployment starts with no user accounts or durable checkpoints. A session reset clears results and booking state.

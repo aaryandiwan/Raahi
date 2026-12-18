@@ -1552,5 +1552,89 @@
     "category": "Economy",
     "itinerary": "Via Dubai",
     "destination_country": "GB"
+  },
+  {
+    "option_id": "SP-01",
+    "mode": "flight",
+    "operator": "SpiceJet",
+    "source": "Mumbai",
+    "destination": "Patna",
+    "departure": "09:40",
+    "duration_minutes": 155,
+    "price": 8500,
+    "category": "Economy",
+    "itinerary": "Nonstop sample"
+  },
+  {
+    "option_id": "SP-02",
+    "mode": "flight",
+    "operator": "SpiceJet",
+    "source": "Patna",
+    "destination": "Mumbai",
+    "departure": "12:45",
+    "duration_minutes": 155,
+    "price": 8950,
+    "category": "Economy",
+    "itinerary": "Nonstop sample"
+  },
+  {
+    "option_id": "SP-03",
+    "mode": "flight",
+    "operator": "SpiceJet",
+    "source": "Delhi",
+    "destination": "Patna",
+    "departure": "16:10",
+    "duration_minutes": 115,
+    "price": 7650,
+    "category": "Economy",
+    "itinerary": "Nonstop sample"
+  },
+  {
+    "option_id": "SP-04",
+    "mode": "flight",
+    "operator": "SpiceJet",
+    "source": "Patna",
+    "destination": "Delhi",
+    "departure": "12:40",
+    "duration_minutes": 115,
+    "price": 8100,
+    "category": "Economy",
+    "itinerary": "Nonstop sample"
+  },
+  {
+    "option_id": "SP-05",
+    "mode": "flight",
+    "operator": "SpiceJet",
+    "source": "Mumbai",
+    "destination": "Delhi",
+    "departure": "11:20",
+    "duration_minutes": 145,
+    "price": 7750,
+    "category": "Economy",
+    "itinerary": "Nonstop sample"
+  },
+  {
+    "option_id": "SP-06",
+    "mode": "flight",
+    "operator": "SpiceJet",
+    "source": "Delhi",
+    "destination": "Mumbai",
+    "departure": "19:50",
+    "duration_minutes": 145,
+    "price": 7950,
+    "category": "Economy",
+    "itinerary": "Nonstop sample"
+  },
+  {
+    "option_id": "SP-07",
+    "mode": "flight",
+    "operator": "SpiceJet",
+    "source": "Mumbai",
+    "destination": "Patna",
+    "departure": "20:55",
+    "duration_minutes": 585,
+    "price": 9100,
+    "category": "Economy",
+    "itinerary": "Via Delhi"
   }
 ]

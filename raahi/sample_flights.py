@@ -6,6 +6,7 @@ from functools import cache
 from hashlib import blake2b
 from pathlib import Path
 
+from raahi.flight_network import airport_city, find_air_path
 from raahi.locations import Place, route_distance
 from raahi.models import TravelOption
 
@@ -29,15 +30,22 @@ def generated_flights(source: Place, destination: Place, day: date) -> list[Trav
     distance = route_distance(source, destination)
     international = source.country_code != destination.country_code
     route = f"{source.label}|{destination.label}"
-    hub = None
-    if international and distance > 2500:
+    path = find_air_path(source, destination)
+    if path:
+        distance = path.distance
+        hubs = path.airports[1:-1]
+        itinerary = "Via " + " / ".join(airport_city(hub) for hub in hubs) if hubs else "Sample nonstop"
+        connection_minutes = 115 * len(hubs)
+    elif international:
         hub = HUBS.get(source.country_code) or HUBS.get(destination.country_code)
-        if hub in {source.name, destination.name}:
-            hub = None
+        itinerary = f"Sample connection via {hub}" if hub and hub not in {source.name, destination.name} else "Sample connecting itinerary"
+        connection_minutes = 135
+    else:
+        itinerary = "Sample domestic itinerary"
+        connection_minutes = 0
     base_fare = max(2400, 2800 + distance * (4.6 if international else 2.6))
     weekend_factor = 1.12 if day.weekday() >= 4 else 1.0
     airborne_minutes = max(45, round(distance / 12.5)) + 35
-    connection_minutes = 135 if international and distance > 2500 else 0
     return [
         TravelOption(
             option_id=profile["id"], mode="flight", operator=profile["operator"],
@@ -46,7 +54,7 @@ def generated_flights(source: Place, destination: Place, day: date) -> list[Trav
             price=round(base_fare * profile["fare_factor"] * weekend_factor / 50) * 50,
             category="Economy", service_date=day,
             available_seats=seats_for(route, profile["id"], day, profile["seat_floor"]),
-            itinerary=(f"Via {hub}" if hub else "1 simulated connection" if connection_minutes else "Sample nonstop"),
+            itinerary=itinerary,
         )
         for profile in profiles()
         if day.weekday() in profile["weekdays"]

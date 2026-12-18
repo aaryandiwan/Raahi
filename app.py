@@ -1,4 +1,4 @@
-"""Raahi's one-way flight search and simulated booking interface."""
+"""Raahi's one-way ticket search and simulated booking interface."""
 
 from datetime import date
 from html import escape
@@ -8,11 +8,17 @@ from uuid import uuid4
 import streamlit as st
 from langgraph.types import Command
 
-from raahi.models import Intent, today_ist
+from raahi.models import Intent, Mode, today_ist
 from raahi.providers import demo_extract
 from raahi.workflow import build_graph
 
 STYLE = Path(__file__).with_name("ui.css")
+MODES = {"flight": "Flights", "train": "Trains", "bus": "Buses"}
+SORT = {
+    "Departure time": lambda row: (row["departure"], row["option_id"]),
+    "Lowest fare": lambda row: (row["price"], row["departure"], row["option_id"]),
+    "Shortest journey": lambda row: (row["duration_minutes"], row["departure"], row["option_id"]),
+}
 ROUTE_IDEAS = (
     "Patna → Delhi", "Delhi → Patna", "Delhi → Bengaluru", "Patna → Bengaluru",
     "Patna → London", "Delhi → London", "Bengaluru → London",
@@ -33,19 +39,19 @@ def run_search(intent: Intent) -> None:
     payload = {"request": f"{intent.source} → {intent.destination}", "intent": intent.model_dump()}
     config = {"configurable": {"thread_id": str(uuid4())}}
     graph = st.session_state.graph
-    with st.spinner("Finding sample flights…"):
+    with st.spinner("Finding sample tickets…"):
         st.session_state.result = graph.invoke(payload, config)
     st.session_state.thread = config
 
 
-def start_search(origin: str, destination: str, departure: date) -> None:
+def start_search(origin: str, destination: str, departure: date, mode: Mode) -> None:
     for field in ("result", "thread", "selected", "approved", "booking_warning",
-                  "clarify_source", "clarify_destination"):
+                  "clarify_source", "clarify_destination", "result_sort", "seats_only"):
         st.session_state.pop(field, None)
     st.session_state.graph = build_graph(demo_extract)
     run_search(Intent(
         source=origin.strip(), destination=destination.strip(),
-        travel_date=departure.isoformat(), modes=["flight"],
+        travel_date=departure.isoformat(), modes=[mode],
     ))
 
 
@@ -75,26 +81,26 @@ def continue_search() -> None:
         run_search(Intent.model_validate({**result["intent"], **answers}))
 
 
-def flight_card(row: dict) -> str:
+def journey_card(row: dict) -> str:
     seats = row["available_seats"]
     availability = "Sold out" if seats == 0 else f"{seats} sample {'seat' if seats == 1 else 'seats'}"
     seat_style = "sold-out" if seats == 0 else "available"
     route_type = escape(row["itinerary"] or "Economy")
     return f"""
-<article class="flight-card" aria-label="{escape(row['operator'])} {escape(row['option_id'])}">
-  <div class="flight-time">
+<article class="journey-card" aria-label="{escape(row['operator'])} {escape(row['option_id'])}">
+  <div class="journey-time">
     <strong>{escape(row['departure'])}</strong>
     <span>Local departure</span>
   </div>
-  <div class="flight-service">
+  <div class="journey-service">
     <strong>{escape(row['operator'])}</strong>
     <span>Sample {escape(row['option_id'])} · {route_type}</span>
   </div>
-  <div class="flight-duration">
+  <div class="journey-duration">
     <strong>{duration(row['duration_minutes'])}</strong>
     <span>Journey time</span>
   </div>
-  <div class="flight-fare">
+  <div class="journey-fare">
     <strong>₹{row['price']:,}</strong>
     <span class="{seat_style}">{availability}</span>
   </div>
@@ -108,7 +114,7 @@ def resume_booking(approved: bool) -> None:
         return
     option = st.session_state.get("selected")
     if approved and (not option or st.session_state.get("approved") is not True):
-        st.session_state.booking_warning = "Select a flight and check the approval box to continue."
+        st.session_state.booking_warning = "Select a departure and check the approval box to continue."
         return
     st.session_state.pop("booking_warning", None)
     graph, config = st.session_state.graph, st.session_state.thread
@@ -119,11 +125,11 @@ def resume_booking(approved: bool) -> None:
 def show_booking(result: dict, rows: list[dict]) -> None:
     if result.get("__interrupt__"):
         st.subheader("Simulate a booking")
-        st.caption("Choose a sample flight and approve to create a demo reference.")
+        st.caption("Choose a sample departure and approve to create a demo reference.")
         options = {row["option_id"]: row for row in rows if row["available_seats"] != 0}
         with st.form("booking"):
             st.selectbox(
-                "Flight", list(options), index=None, key="selected",
+                "Departure", list(options), index=None, key="selected",
                 format_func=lambda option: (
                     f"{options[option]['departure']} · {options[option]['operator']} · "
                     f"₹{options[option]['price']:,}"
@@ -154,30 +160,35 @@ def show_results(result: dict) -> None:
         return
 
     trip = result["trip"]
-    rows = sorted(result["ranked"], key=lambda row: (row["departure"], row["option_id"]))
+    mode = trip["modes"][0]
+    rows = result["ranked"]
     count = len(rows)
     available = sum(row["available_seats"] > 0 for row in rows)
     st.subheader(f"{trip['source']} → {trip['destination']}")
+    noun = mode if count == 1 else MODES[mode].lower()
     st.caption(
-        f"{date_label(trip['travel_date'])} · {count} sample {'flight' if count == 1 else 'flights'}"
+        f"{date_label(trip['travel_date'])} · {count} sample {noun}"
         + (f" · {available} with seats" if count else "")
     )
-    if rows:
-        st.caption("Sample schedule only. Departure times, fares, and seats are simulated.")
-        st.html('<div class="flight-list">' + "".join(flight_card(row) for row in rows) + "</div>")
-        show_booking(result, rows)
-    else:
-        st.info("No sample flights were found for this search.")
+    if not rows:
+        st.info(f"No sample {MODES[mode].lower()} for this route and date. Try another travel mode or route.")
+        return
 
-    with st.expander("Agent activity"):
-        for item in result["trace"]:
-            st.write(f"**{item['agent']} Agent · {item['status']}** · {item['detail']}")
-        if result.get("__interrupt__"):
-            st.write("**Booking Agent · Awaiting approval**")
+    order_col, availability_col = st.columns([1, 1], vertical_alignment="bottom")
+    order = order_col.selectbox("Sort departures", list(SORT), key="result_sort")
+    only_available = availability_col.toggle("Seats available only", key="seats_only")
+    ordered = sorted(rows, key=SORT[order])
+    visible = [row for row in ordered if not only_available or row["available_seats"] > 0]
+    st.caption("Sample schedule only. Departure times, fares, and seats are simulated.")
+    if visible:
+        st.html('<div class="journey-list">' + "".join(journey_card(row) for row in visible) + "</div>")
+    else:
+        st.info("All sample departures are sold out. Turn off the seats filter to view the schedule.")
+    show_booking(result, ordered)
 
 
 def main() -> None:
-    st.set_page_config(page_title="Raahi · Flight search", page_icon="✈️", layout="wide")
+    st.set_page_config(page_title="Raahi · Ticket search", page_icon="✈️", layout="wide")
     st.html(STYLE)
     st.html("""
 <header class="brand">
@@ -186,8 +197,11 @@ def main() -> None:
     <p class="tagline">Many agents. One journey.</p>
 </header>
 """)
-    with st.form("flight_search"):
-        st.markdown("### Flight search")
+    with st.form("ticket_search"):
+        mode = st.segmented_control(
+            "Travel mode", list(MODES), default="flight", required=True,
+            format_func=MODES.__getitem__, key="travel_mode", label_visibility="collapsed",
+        )
         origin_col, destination_col, date_col = st.columns([1, 1, 0.88])
         origin = origin_col.text_input("From", placeholder="City or airport code", max_chars=150, key="origin")
         destination = destination_col.text_input("To", placeholder="City or airport code", max_chars=150, key="destination")
@@ -195,14 +209,14 @@ def main() -> None:
             "Departure date", value=None, min_value=today_ist(),
             format="DD/MM/YYYY", key="departure",
         )
-        submitted = st.form_submit_button("Show flights", type="primary")
+        submitted = st.form_submit_button("Find tickets", type="primary")
     st.html(
         '<aside class="route-ideas"><p>Where would you like to go?</p><div>'
         + "".join(f"<span>{route}</span>" for route in ROUTE_IDEAS) + "</div></aside>"
     )
     if submitted:
         if origin.strip() and destination.strip() and departure:
-            start_search(origin, destination, departure)
+            start_search(origin, destination, departure, mode)
         else:
             st.session_state.pop("result", None)
             st.warning("Enter both cities and a departure date.")

@@ -4,10 +4,11 @@ from unittest.mock import Mock
 import pytest
 from langgraph.types import Command
 
+from raahi.flight_network import find_air_path
 from raahi.locations import area_places, find_places
 from raahi.models import Intent, RecommendationChoice, today_ist
 from raahi.providers import ProviderError, demo_extract, gemini_functions
-from raahi.travel_tools import load_catalog, search_flights
+from raahi.travel_tools import load_catalog, search_buses, search_flights, search_trains
 from raahi.workflow import build_graph
 
 
@@ -60,9 +61,9 @@ def test_mocked_model_grounded_choice_and_fallback():
 def test_budget_priority_and_aliases():
     _, _, result = run(request("Compare cheapest options.", destination="Bombay", budget=1600))
     assert all(row["price"] <= 1600 for row in result["ranked"])
-    assert result["ranked"][0]["price"] == min(row["price"] for row in result["ranked"])
+    assert result["ranked"][0]["price"] == min(row["price"] for row in result["ranked"] if row["available_seats"] != 0)
     _, _, result = run(request("Compare fastest options."))
-    assert result["ranked"][0]["duration_minutes"] == min(row["duration_minutes"] for row in result["ranked"])
+    assert result["ranked"][0]["duration_minutes"] == min(row["duration_minutes"] for row in result["ranked"] if row["available_seats"] != 0)
 
 
 @pytest.mark.parametrize(("query", "expected"), [
@@ -139,7 +140,7 @@ def test_catalog_ids_and_dedicated_tool():
     assert len(options) >= 100
     assert len({row.option_id for row in options}) == len(options)
     data = search_flights.invoke({"source": "NEW   DELHI", "destination": "bombay", "budget": 5000})
-    assert data["matching"] == 12
+    assert data["matching"] == 13
     assert [row["option_id"] for row in data["options"]] == ["F11"]
 
 
@@ -211,12 +212,12 @@ def test_intercontinental_flight_returns_dated_simulated_inventory():
     available = [row for row in result["ranked"] if row["available_seats"] > 0]
     assert result["cheapest_flight"]["price"] == min(row["price"] for row in available)
     _, _, mismatched = run(f"Train to London from Patna on {DATE}")
-    assert mismatched["transport_choices"] == ["flight"]
-    assert not mismatched["options"]
+    assert not mismatched["ranked"]
+    assert [item["agent"] for item in mismatched["trace"]] == ["Supervisor", "Train", "Comparison"]
 
 
 def test_no_sample_fares_does_not_offer_a_booking():
-    _, _, result = run(request("Bus only.", destination="Bangalore"))
+    _, _, result = run(request("Bus only.", destination="London"))
     assert result["ranked"] == []
     assert "__interrupt__" not in result
 
@@ -326,3 +327,48 @@ def test_emirates_used_on_dubai_service_and_dubai_connection():
     assert {row["operator"] for row in direct["options"]} == {"Emirates"}
     london = search_flights.invoke({"source": "BLR", "destination": "LHR", "travel_date": "2026-12-23"})
     assert any(row["operator"] == "Emirates" and row["itinerary"] == "Via Dubai" for row in london["options"])
+
+@pytest.mark.parametrize(("source", "destination", "operator"), [
+    ("SIN", "BLR", "Singapore Airlines"),
+    ("DEL", "FRA", "Lufthansa"),
+    ("LHR", "DEL", "British Airways"),
+    ("IST", "BOM", "Turkish Airlines"),
+    ("DEL", "SYD", "Air India"),
+    ("BOM", "PAT", "SpiceJet"),
+    ("BLR", "NDC", "Star Air"),
+])
+def test_broader_airline_samples(source, destination, operator):
+    result = search_flights.invoke({"source": source, "destination": destination, "travel_date": DATE})
+    assert operator in {row["operator"] for row in result["options"]}
+
+
+def test_snapshot_uses_direct_and_connecting_airport_paths():
+    direct = find_air_path(find_places("DEL")[0], find_places("BLR")[0])
+    assert direct.airports == ("DEL", "BLR")
+    connecting = find_air_path(find_places("PAT")[0], find_places("LHR")[0])
+    assert connecting.airports[0] == "PAT" and connecting.airports[-1] in {"LHR", "LGW"}
+    assert len(connecting.airports) > 2
+
+
+@pytest.mark.parametrize(("origin", "destination", "operator"), [
+    ("Patna", "Delhi", "Northern Express"),
+    ("Paris, France", "Brussels", "Eurostar"),
+    ("New York", "Washington, DC", "Amtrak"),
+    ("Nairobi", "Mombasa", "Madaraka Express"),
+    ("Sydney", "Melbourne", "NSW TrainLink"),
+    ("Buenos Aires", "Mar del Plata", "Trenes Argentinos"),
+    ("Tokyo", "Osaka", "Tokaido Shinkansen"),
+])
+def test_dated_rail_corridors_across_regions(origin, destination, operator):
+    result = search_trains.invoke({"source": origin, "destination": destination, "travel_date": DATE})
+    assert operator in {row["operator"] for row in result["options"]}
+    assert all(row["service_date"] == DATE and row["available_seats"] is not None for row in result["options"])
+
+
+def test_bus_dated_domestic_and_cross_border():
+    for origin, destination in [("PAT", "DEL"), ("Paris, France", "Brussels")]:
+        result = search_buses.invoke({"source": origin, "destination": destination, "travel_date": DATE})
+        assert len(result["options"]) >= 2
+        assert all(row["service_date"] == DATE and row["mode"] == "bus" for row in result["options"])
+    impossible = search_buses.invoke({"source": "PAT", "destination": "LHR", "travel_date": DATE})
+    assert not impossible["options"]
